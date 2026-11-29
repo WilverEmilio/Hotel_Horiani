@@ -2,19 +2,21 @@
 
 Scripts SQL que crean desde cero la base de datos del sistema Hotel Horiani en **PostgreSQL 16**: tablas, restricciones, índices, permisos, stored procedures y datos de prueba.
 
-Este documento explica **qué hay, por qué está así y cómo usarlo**. Los scripts no llevan comentarios; toda la explicación vive aquí.
+Este documento explica **qué hay, por qué está así y cómo usarlo**. Los scripts casi no llevan comentarios; toda la explicación vive aquí.
+
+> **Instalación paso a paso** (Docker, `.env`, comprobaciones y problemas comunes): [README raíz, sección 7](../README.md#7-instalación-paso-a-paso). La API que usa esta base está documentada en [`apps/api/README.md`](../apps/api/README.md).
 
 | Objeto | Cantidad |
 |---|---|
-| Scripts | 28 (`001` a `033`, `013_usuario_api.sh`, `090_semilla.sh`) + `semilla/datos_prueba.sql` |
-| Tablas | 41 |
+| Scripts | 30 (`001` a `014` y `020` a `034`, incluidos `013_usuario_api.sh`, y `090_semilla.sh`) + `semilla/datos_prueba.sql` |
+| Tablas | 42 |
 | Vistas | 1 (`vw_cupones_conciliacion`) |
-| Stored procedures que puede llamar la API | 132 |
+| Stored procedures que puede llamar la API | 135 |
 | Rutinas internas (esquema `interno`, la API no las ve) | 31 |
 | Triggers | 40 (15 de protección, 25 de `actualizado_en`) |
-| Restricciones CHECK | 87 |
+| Restricciones CHECK | 90 |
 | Restricciones de exclusión (EXCLUDE) | 4 |
-| Índices | 127 (incluidos los de llaves primarias y UNIQUE) |
+| Índices | 131 (incluidos los de llaves primarias y UNIQUE) |
 
 ## Contenido
 
@@ -45,7 +47,7 @@ Este documento explica **qué hay, por qué está así y cómo usarlo**. Los scr
 `docker-compose.yml` monta esta carpeta en `/docker-entrypoint-initdb.d`. La imagen oficial de PostgreSQL ejecuta ahí, **en orden alfabético y solo cuando la base está vacía** (primer arranque del volumen), todos los `.sql` y `.sh`. Las subcarpetas se ignoran: por eso `semilla/datos_prueba.sql` no se ejecuta solo, lo llama `090_semilla.sh`.
 
 ```bash
-cp .env.example .env          # y completar las variables (ver README raíz)
+cp .env.example .env          # en Windows: Copy-Item .env.example .env; completar las variables (ver README raíz)
 docker compose up -d
 docker compose logs -f postgres   # debe terminar sin errores
 ```
@@ -66,7 +68,7 @@ docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c "SELECT script, aplicado_en FROM version_esquema ORDER BY id_version_esquema;"
 ```
 
-Debe listar los 28 scripts (más `090_semilla.sh (datos de prueba)` si se cargaron).
+Debe listar los 29 scripts (más `090_semilla.sh (datos de prueba)` si se cargaron, 30 filas en total).
 
 ### Sin Docker
 
@@ -103,7 +105,7 @@ POSTGRES_USER=horiani POSTGRES_DB=hotel_horiani bash 090_semilla.sh
 
 ## 2. Archivos y orden
 
-La numeración deja huecos a propósito: `001`–`013` estructura, `020`–`039` stored procedures, `090` datos.
+La numeración deja huecos a propósito: `001`–`019` estructura, `020`–`039` stored procedures, `090` datos.
 
 | Script | Contenido |
 |---|---|
@@ -120,8 +122,9 @@ La numeración deja huecos a propósito: `001`–`013` estructura, `020`–`039`
 | `011_indices.sql` | Índices para llaves foráneas, listados y reportes |
 | `012_permisos.sql` | Rol `horiani_api` sin acceso a tablas, esquema `interno` cerrado, sin `EXECUTE` por defecto |
 | `013_usuario_api.sh` | Crea el usuario de la API (con la contraseña del `.env`) como miembro de `horiani_api` |
+| `014_enlace_contrasena.sql` | `enlace_contrasena`: enlaces de un solo uso para que un usuario sin contraseña la defina |
 | `020_sp_comun.sql` | Rutinas internas: errores, actor y permisos, hotel, paginación, bitácora |
-| `021_sp_seguridad.sql` … `033_sp_bitacora.sql` | Stored procedures por módulo (ver [catálogo](#11-catálogo-de-stored-procedures)) |
+| `021_sp_seguridad.sql` … `034_sp_enlace_contrasena.sql` | Stored procedures por módulo (ver [catálogo](#11-catálogo-de-stored-procedures)) |
 | `090_semilla.sh` | Carga `semilla/datos_prueba.sql` solo si `CARGAR_DATOS_PRUEBA=true` |
 | `semilla/datos_prueba.sql` | Datos de prueba (ver [sección 12](#12-datos-de-prueba)) |
 
@@ -179,9 +182,9 @@ El enunciado exige que **todo** acceso a datos (crear, editar y leer) sea por st
 
 ```mermaid
 flowchart LR
-    API["API FastAPI<br/>usuario API_DB_USER"] -- "EXECUTE sp_* con parámetros" --> SP["132 stored procedures<br/>SECURITY DEFINER"]
+    API["API FastAPI<br/>usuario API_DB_USER"] -- "EXECUTE sp_* con parámetros" --> SP["135 stored procedures<br/>SECURITY DEFINER"]
     SP --> INT["31 rutinas<br/>esquema interno"]
-    SP --> T[("41 tablas")]
+    SP --> T[("42 tablas")]
     INT --> T
     API -. "SELECT / INSERT / UPDATE / DELETE<br/>permiso denegado" .-x T
     API -. "permiso denegado sobre el esquema" .-x INT
@@ -189,7 +192,7 @@ flowchart LR
 
 1. **Tres niveles de usuario en PostgreSQL:**
    - `POSTGRES_USER` (dueño): crea los objetos. Solo lo usan los scripts.
-   - `horiani_api` (rol sin inicio de sesión): no tiene permisos sobre tablas ni secuencias, ni sobre el esquema `interno`; solo `EXECUTE` sobre los 132 `sp_*` que cada script otorga explícitamente.
+   - `horiani_api` (rol sin inicio de sesión): no tiene permisos sobre tablas ni secuencias, ni sobre el esquema `interno`; solo `EXECUTE` sobre los 135 `sp_*` que cada script otorga explícitamente.
    - `API_DB_USER` (lo crea `013_usuario_api.sh`): inicia sesión y hereda de `horiani_api`. Es el único que va en la configuración de la API.
 2. **`SECURITY DEFINER` + `SET search_path = public, pg_temp`:** los stored procedures se ejecutan con los permisos del dueño (por eso pueden tocar las tablas aunque la API no pueda) y con una ruta de búsqueda fija, para que nadie pueda suplantar una tabla o función creando otra con el mismo nombre.
 3. **Sin permisos por defecto:** `012_permisos.sql` quita `EXECUTE` a `PUBLIC` sobre toda rutina futura; cada script de stored procedures termina con su `GRANT EXECUTE ... TO horiani_api`.
@@ -203,7 +206,7 @@ Prueba realizada: conectada como el usuario de la API, `SELECT count(*) FROM res
 
 ## 5. Contrato con la API
 
-Lo que la API (Fase 1, backend) debe saber para usar la base.
+Lo que la API debe saber para usar la base. Cómo lo implementa la API está en [`apps/api/README.md`](../apps/api/README.md).
 
 ### Firma de los stored procedures
 
@@ -247,6 +250,8 @@ SELECT set_config('horiani.ip', '203.0.113.7', true);
 
 ### Tareas programadas que debe ejecutar la API
 
+Implementadas en `apps/api/app/job/tareas_programadas.py` con APScheduler.
+
 | Stored procedure | Frecuencia | Qué hace |
 |---|---|---|
 | `sp_reservaciones_expirar_pendientes()` | Cada minuto | Vence reservaciones sin anticipo a tiempo y libera sus habitaciones |
@@ -266,6 +271,16 @@ El hash de contraseñas (Argon2id) se calcula **en la API**; la base solo guarda
 6. Al renovar: `sp_seguridad_rotar_token_refresco`. `valido` → entregar el nuevo; `invalido` o `reutilizado` → 401 (en `reutilizado` la base ya cerró todas las sesiones del usuario).
 
 > El frontend debe hacer **un solo refresh a la vez**: dos renovaciones simultáneas con el mismo token se tratan como robo (reutilización) y cierran todas las sesiones.
+
+### Enlace para definir la contraseña
+
+Los clientes registrados en recepción y los empleados creados sin contraseña quedan con `contrasena_hash` NULL. Mientras no haya servicio de correo, el personal genera un **enlace de un solo uso** y se lo comparte a la persona:
+
+1. La API genera un token aleatorio y llama `sp_seguridad_generar_enlace_contrasena(actor, id_usuario, hash_sha256_del_token, horas)`. **La base solo guarda el hash**; el token viaja únicamente en la URL. Generar uno nuevo revoca los anteriores del mismo usuario.
+2. La web valida el token con `sp_seguridad_validar_enlace_contrasena(hash)` (devuelve correo y nombre, o nada si no sirve).
+3. La persona escribe su contraseña; la API calcula el hash y llama `sp_seguridad_usar_enlace_contrasena(hash_token, hash_contrasena)`. El enlace queda usado y se cierran las sesiones del usuario.
+
+Solo se puede generar para usuarios **activos y sin contraseña** (`contrasena_ya_definida`). Para clientes se necesita `CLIENTES_GESTIONAR`; para personal, `EMPLEADOS_GESTIONAR` y acceso a su hotel.
 
 ### Pago en línea en dos pasos
 
@@ -294,7 +309,7 @@ La reservación **solo** se confirma cuando llega el aviso de la pasarela al ser
 
 ## 6. Modelo de datos
 
-41 tablas en 7 áreas. El diccionario completo (cada columna, tipo, valor por defecto, restricción e índice) está en el [anexo](#17-anexo-diccionario-de-datos).
+42 tablas en 7 áreas. El diccionario completo (cada columna, tipo, valor por defecto, restricción e índice) está en el [anexo](#17-anexo-diccionario-de-datos).
 
 ### Vista general por área
 
@@ -303,6 +318,7 @@ flowchart TB
     subgraph SEG["Seguridad"]
         rol --- rol_permiso --- permiso
         usuario --- token_refresco
+        usuario --- enlace_contrasena
     end
     subgraph HOT["Hoteles y habitaciones"]
         hotel --- hotel_configuracion
@@ -351,6 +367,7 @@ flowchart TB
 | `rol_permiso` | Qué permisos tiene cada rol |
 | `usuario` | Cuenta de acceso: correo, hash de contraseña (puede ser NULL), rol, intentos fallidos, bloqueo |
 | `token_refresco` | Hash de cada refresh token, su familia (sesión), expiración y revocación |
+| `enlace_contrasena` | Hash de cada enlace de un solo uso para definir la contraseña: usuario, tipo (`definir` o `recuperar`), vencimiento, uso y revocación |
 | `hotel` | Los hoteles de la cadena (nombre, slug para la URL, dirección, contacto) |
 | `hotel_configuracion` | Parámetros por hotel: hora de check-out, % de anticipo, minutos para pagar, política de cancelación |
 | `tipo_habitacion` | Individual, Doble, Suite... por hotel, con precio base y capacidad |
@@ -449,6 +466,7 @@ erDiagram
     usuario |o--o{ cliente : tiene
     usuario |o--o{ empleado : tiene
     usuario ||--o{ token_refresco : tiene
+    usuario ||--o{ enlace_contrasena : tiene
 ```
 
 ---
@@ -892,6 +910,14 @@ Todos los stored procedures con sesión reciben primero `p_id_usuario_actor` (en
 | `sp_bitacora_historial_registro` | BITACORA_VER | Todos los cambios de un registro, del más antiguo al más reciente. | `p_id_usuario_actor`, `p_entidad`, `p_id_registro` | tabla: fecha, usuario, modulo, accion, valor_anterior, valor_nuevo |
 | `sp_bitacora_catalogo` | BITACORA_VER | Módulos y entidades existentes (para los filtros). | `p_id_usuario_actor` | tabla: modulo, entidad, registros |
 
+### `034_sp_enlace_contrasena.sql` — Enlaces para definir la contraseña
+
+| Stored procedure | Quién lo puede usar | Qué hace | Parámetros | Devuelve |
+|---|---|---|---|---|
+| `sp_seguridad_generar_enlace_contrasena` | CLIENTES_GESTIONAR (para clientes) o EMPLEADOS_GESTIONAR (para personal, en sus hoteles) | Guarda el hash de un enlace de un solo uso para un usuario activo sin contraseña. Revoca los enlaces anteriores. Vigencia de 1 a 72 horas. | `p_id_usuario_actor`, `p_id_usuario`, `p_token_hash`, `p_horas_vigencia` (24) | tabla: id_enlace_contrasena, correo, expira_en |
+| `sp_seguridad_validar_enlace_contrasena` | Público (sin sesión) | Indica si el enlace sirve (no usado, no revocado, no vencido, usuario activo). Vacío si no. | `p_token_hash` | tabla: correo, nombres, tipo, expira_en |
+| `sp_seguridad_usar_enlace_contrasena` | Público (sin sesión) | Guarda el hash de la contraseña, marca el enlace como usado, desbloquea la cuenta y cierra sus sesiones. | `p_token_hash`, `p_contrasena_hash` | bigint (id_usuario) |
+
 ### Rutinas internas
 
 Están en el esquema `interno`; la API no tiene acceso. Las usan los stored procedures para no repetir lógica.
@@ -949,7 +975,7 @@ Los precios son de prueba (Q85 / Q150 / Q300 en los 4 hoteles). Las sedes 2–4 
 
 ### Usuarios
 
-Todos los usuarios de prueba se crean **sin contraseña** (`contrasena_hash` NULL): la base no puede generar hashes Argon2. El backend, al iniciar en modo desarrollo, les pondrá la contraseña de `CONTRASENA_DATOS_PRUEBA` con `sp_seguridad_establecer_contrasena_inicial` (que nunca reemplaza una contraseña existente).
+Todos los usuarios de prueba se crean **sin contraseña** (`contrasena_hash` NULL): la base no puede generar hashes Argon2. La API, al arrancar en desarrollo (`apps/api/app/semillas/usuarios_prueba.py`), les pone la contraseña de `CONTRASENA_DATOS_PRUEBA` con `sp_seguridad_establecer_contrasena_inicial`, que nunca reemplaza una contraseña existente. Con el `.env.example`, la contraseña es `Prueba2026!`.
 
 | Correo | Rol | Hotel(es) |
 |---|---|---|
@@ -1011,6 +1037,7 @@ Además: inventario con un artículo bajo el mínimo (shampoo) y una toalla falt
 | 23 | **Datos de prueba controlados por variable** y sin contraseñas | No se pueden colar en producción por accidente y no hay credenciales en el repositorio |
 | 24 | **Todo "hoy" en hora de Guatemala** | El servidor puede estar en UTC; las fechas de estancia son locales |
 | 25 | **Expiración y sincronización como tareas de la API** en lugar de `pg_cron` | La imagen oficial de PostgreSQL no trae `pg_cron`; la disponibilidad no depende de ellas |
+| 26 | **Enlace de un solo uso para definir contraseña**, guardando solo el hash del token | Sin servicio de correo, el personal necesita dar acceso a clientes y empleados sin conocer ni dictar su contraseña. Si se filtra la base, los enlaces no sirven |
 
 ### Qué se tomó del proyecto shopcart
 
@@ -1066,7 +1093,7 @@ Tiempos con los datos de prueba:
 | Política de cancelación (horas límite, % de reembolso) | `hotel_configuracion` con `sp_hoteles_actualizar_configuracion` | NULL: el reembolso lo decide el personal |
 | ¿El no presentado pierde el anticipo? | `hotel_configuracion.no_presentacion_pierde_anticipo` | NULL |
 | Pasarela: BAC o VisaNet | API (adaptador) + valor de `pago.pasarela` | Pasarela `simulada` |
-| Servicio de correo (definir contraseña, olvidé mi contraseña) | API | Las cuentas creadas en recepción quedan sin contraseña |
+| Servicio de correo (definir contraseña, olvidé mi contraseña) | API | El personal genera un enlace de un solo uso (`034`) y se lo comparte a la persona |
 | Nombres y direcciones reales de las sedes 2–4 | `sp_hoteles_actualizar` | Datos provisionales |
 | Precios reales por hotel y tipo | `sp_habitaciones_cambiar_precio_base` | Q85 / Q150 / Q300 de prueba en los 4 hoteles |
 | Nombres de los turnos | `sp_turnos_actualizar` | A, B, C, D |
@@ -1077,7 +1104,7 @@ Ninguno de estos pendientes requiere cambiar la estructura de la base.
 
 ## 16. Cómo agregar o cambiar un script
 
-1. **Nunca editar un script ya aplicado en producción.** Crear uno nuevo con el siguiente número del rango que corresponda (estructura `014`–`019`, stored procedures `034`–`039`).
+1. **Nunca editar un script ya aplicado en producción.** Crear uno nuevo con el siguiente número del rango que corresponda (estructura `015`–`019`, stored procedures `035`–`039`).
 2. Seguir la plantilla de un stored procedure:
 
 ```sql
@@ -1211,6 +1238,28 @@ Restricciones:
 - `uq_token_refresco_hash` (UNIQUE): `UNIQUE (token_hash)`
 
 Índices adicionales: `ix_token_refresco_familia`, `ix_token_refresco_usuario`
+
+#### `enlace_contrasena`
+
+| Columna | Tipo | Nulo | Por defecto | Llave |
+|---|---|---|---|---|
+| `id_enlace_contrasena` | bigint | no | `identity` | PK |
+| `id_usuario` | bigint | no |  | FK → `usuario` |
+| `token_hash` | character varying(128) | no |  |  |
+| `tipo` | character varying(20) | no |  |  |
+| `expira_en` | timestamp with time zone | no |  |  |
+| `usado_en` | timestamp with time zone | sí |  |  |
+| `revocado_en` | timestamp with time zone | sí |  |  |
+| `creado_por` | bigint | sí |  | FK → `usuario` |
+| `creado_en` | timestamp with time zone | no | `now()` |  |
+
+Restricciones:
+- `ck_enlace_contrasena_tipo` (CHECK): `CHECK (tipo IN ('definir', 'recuperar'))`
+- `ck_enlace_contrasena_expira` (CHECK): `CHECK (expira_en > creado_en)`
+- `ck_enlace_contrasena_uso` (CHECK): `CHECK (usado_en IS NULL OR revocado_en IS NULL)`
+- `uq_enlace_contrasena_hash` (UNIQUE): `UNIQUE (token_hash)`
+
+Índices adicionales: `ix_enlace_contrasena_usuario` (solo enlaces vigentes), `ix_enlace_contrasena_creado_por`
 
 ### Hoteles y habitaciones
 
@@ -1945,4 +1994,4 @@ Restricciones:
 - `ck_hotel_imagen_orden` (CHECK): `CHECK ((orden >= 0))`
 - `ck_hotel_imagen_seccion` (CHECK): `CHECK (seccion IN ('carrusel', 'galeria'))`
 
-Índices adicionales: `ix_hotel_imagen_hotel`
+Índices adicionales: `ix_hotel_imagen_hotel`.

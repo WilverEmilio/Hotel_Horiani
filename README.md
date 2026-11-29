@@ -10,6 +10,8 @@ El sistema incluye:
 - **App móvil** para clientes y personal.
 - **API** que concentra la lógica y se comunica con la base de datos **solo por stored procedures**.
 
+> **¿Es la primera vez que va a correr el proyecto?** Vaya directo a la [sección 7, Instalación paso a paso](#7-instalación-paso-a-paso). Está escrita para alguien que nunca ha usado estas herramientas.
+
 ---
 
 ## Contenido
@@ -20,15 +22,18 @@ El sistema incluye:
 4. [Arquitectura](#4-arquitectura)
 5. [Estructura del repositorio](#5-estructura-del-repositorio)
 6. [Requisitos](#6-requisitos)
-7. [Instalación y ejecución](#7-instalación-y-ejecución)
-8. [Variables de entorno](#8-variables-de-entorno)
-9. [Usuarios de prueba](#9-usuarios-de-prueba)
-10. [Base de datos](#10-base-de-datos)
-11. [Reglas de negocio principales](#11-reglas-de-negocio-principales)
-12. [Seguridad](#12-seguridad)
-13. [Convenciones de trabajo](#13-convenciones-de-trabajo)
-14. [Pendientes con el cliente](#14-pendientes-con-el-cliente)
-15. [Problemas comunes](#15-problemas-comunes)
+7. [Instalación paso a paso](#7-instalación-paso-a-paso)
+8. [Uso diario](#8-uso-diario)
+9. [Variables de entorno](#9-variables-de-entorno)
+10. [Usuarios de prueba](#10-usuarios-de-prueba)
+11. [API](#11-api)
+12. [Base de datos](#12-base-de-datos)
+13. [Reglas de negocio principales](#13-reglas-de-negocio-principales)
+14. [Seguridad](#14-seguridad)
+15. [Puesta en producción](#15-puesta-en-producción)
+16. [Convenciones de trabajo](#16-convenciones-de-trabajo)
+17. [Pendientes con el cliente](#17-pendientes-con-el-cliente)
+18. [Problemas comunes](#18-problemas-comunes)
 
 ---
 
@@ -38,7 +43,7 @@ El sistema incluye:
 |---|---|---|
 | Base de datos (tablas, stored procedures, datos de prueba) | `db/scripts` | ✅ Terminada y probada |
 | Levantamiento con Docker | `docker-compose.yml` | ✅ Terminado |
-| API (FastAPI) | `apps/api` | 🔜 Siguiente paso (solo existe `/health`) |
+| API (FastAPI) | `apps/api` | ✅ Terminada: 132 rutas en 15 módulos, tareas programadas y pasarela simulada |
 | Página web pública | `apps/web` | 🟡 Páginas informativas hechas (inicio, habitaciones, sobre nosotros); falta conectarla a la API y el flujo de reservación |
 | Panel administrativo | `apps/dashboard` | ⏳ Proyecto creado, sin pantallas |
 | Tipos compartidos | `packages/shared-types` | ⏳ Creado, vacío |
@@ -61,15 +66,17 @@ El sistema incluye:
 | Parte | Tecnología |
 |---|---|
 | Base de datos | PostgreSQL 16 (Docker), lógica en stored procedures PL/pgSQL |
-| API | Python + FastAPI, Pydantic, Uvicorn (sin ORM: solo llamadas a stored procedures) |
+| API | Python 3.12 + FastAPI, Pydantic (validación), psycopg 3 asíncrono, sin ORM |
+| Seguridad de la API | Argon2id (contraseñas), PyJWT (access token), refresh token rotativo |
+| Tareas programadas | APScheduler (dentro de la API) |
+| Dependencias de Python | [uv](https://docs.astral.sh/uv/) (instala también Python 3.12) |
+| Calidad de código | Ruff (revisión de estilo y errores) |
 | Página web | Astro 7 con islas de React 19 (GSAP y Motion para animaciones) |
 | Reservaciones (dentro de la web) | React 19 + TypeScript |
 | Panel administrativo | React 19 + TypeScript + Vite |
 | App móvil | React Native + Expo (clientes y personal) |
 | Monorepo | pnpm workspaces + `concurrently` |
 | Pagos | Pasarela BAC o VisaNet (por definir con el cliente); mientras tanto, pasarela simulada |
-
-> Las librerías exactas de la API (driver de PostgreSQL, hash de contraseñas, JWT, tareas programadas, pruebas) se definen al iniciar la Fase 1 del backend; este README se actualizará en ese momento.
 
 ---
 
@@ -84,7 +91,7 @@ flowchart LR
     end
     subgraph Servidor
         API["API FastAPI<br/>JWT, validación,<br/>tareas programadas"]
-        DB[("PostgreSQL 16<br/>41 tablas<br/>132 stored procedures")]
+        DB[("PostgreSQL 16<br/>42 tablas<br/>135 stored procedures")]
     end
     PAS["Pasarela de pago<br/>BAC / VisaNet"]
 
@@ -110,27 +117,33 @@ Principios:
 ```
 hotel_horiani/
 ├── apps/
-│   ├── api/                 # API FastAPI (Python)
-│   │   ├── app/main.py      #   punto de entrada (por ahora solo /health)
-│   │   └── requirements.txt
-│   ├── web/                 # Página pública (Astro + React)
-│   │   ├── src/pages/       #   index, habitaciones, sobre-nosotros
-│   │   ├── src/components/  #   home, habitaciones, sobre, servicio, common
-│   │   ├── src/data/        #   habitaciones.json, valores.json (se migrarán a la API)
-│   │   └── public/images/
-│   └── dashboard/           # Panel administrativo (React + Vite)
+│   ├── api/                   # API FastAPI (Python) — ver apps/api/README.md
+│   │   ├── app/
+│   │   │   ├── main.py        #   punto de entrada
+│   │   │   ├── aplicacion.py  #   arma FastAPI: CORS, errores, rutas
+│   │   │   ├── config/        #   variables de entorno y conexión a la base
+│   │   │   ├── modulos/       #   un módulo por área (rutas, controladores, servicios, repositorios, esquemas)
+│   │   │   ├── shared/        #   código común: errores, middleware, esquemas y utilidades
+│   │   │   ├── job/           #   tareas programadas
+│   │   │   └── semillas/      #   contraseñas de prueba y administrador de producción
+│   │   ├── pyproject.toml     #   dependencias de Python
+│   │   ├── uv.lock            #   versiones exactas (no editar a mano)
+│   │   └── .python-version    #   3.12
+│   ├── web/                   # Página pública (Astro + React)
+│   └── dashboard/             # Panel administrativo (React + Vite)
 ├── packages/
-│   └── shared-types/        # Tipos TypeScript compartidos entre web, panel y móvil
+│   └── shared-types/          # Tipos TypeScript compartidos entre web, panel y móvil
 ├── db/
-│   └── scripts/             # Scripts de la base de datos (ver db/scripts/README.md)
-│       ├── 001 … 013        #   estructura: tablas, índices, permisos, usuario de la API
-│       ├── 020 … 033        #   stored procedures por módulo
-│       ├── 090_semilla.sh   #   carga los datos de prueba si CARGAR_DATOS_PRUEBA=true
-│       ├── semilla/
-│       └── README.md        #   documentación completa de la base de datos
-├── docker-compose.yml       # PostgreSQL 16
-├── .env.example             # Plantilla de variables de entorno
-├── package.json             # Script "dev" que levanta API + web + panel
+│   ├── README.md              # Documentación completa de la base de datos
+│   └── scripts/
+│       ├── 001 … 014          #   estructura: tablas, índices, permisos, usuario de la API
+│       ├── 020 … 034          #   stored procedures por módulo
+│       ├── 090_semilla.sh     #   carga los datos de prueba si CARGAR_DATOS_PRUEBA=true
+│       └── semilla/
+├── docker-compose.yml         # PostgreSQL 16
+├── .env.example               # Plantilla de variables de entorno
+├── .gitattributes             # Obliga a los .sh y .sql a usar finales de línea de Linux (LF)
+├── package.json               # Script "pnpm dev" que levanta API + web + panel
 └── pnpm-workspace.yaml
 ```
 
@@ -138,139 +151,468 @@ hotel_horiani/
 
 ## 6. Requisitos
 
-| Herramienta | Versión | Para qué |
-|---|---|---|
-| Docker y Docker Compose | Docker 24+ con `docker compose` | Base de datos |
-| Node.js | LTS (22 o superior recomendado) | Web y panel |
-| pnpm | 9 o superior (el `pnpm-lock.yaml` es formato 9) | Dependencias del monorepo |
-| Python | 3.12 o superior (se confirma al iniciar el backend) | API |
-| Git | — | — |
+| Programa | Versión | Para qué | ¿Obligatorio? |
+|---|---|---|---|
+| Git | Cualquiera reciente | Descargar el código | Sí |
+| Docker Desktop (Windows / macOS) o Docker Engine (Linux) | Docker 24 o superior, con `docker compose` | Correr la base de datos | Sí |
+| uv | 0.5 o superior | Instalar Python 3.12 y las dependencias de la API | Sí (para la API) |
+| Node.js | LTS: 22 o superior | Web y panel | Solo para el frontend |
+| pnpm | 9 o superior | Dependencias de la web y el panel | Solo para el frontend |
+| Editor de código | — | Por ejemplo, Visual Studio Code | Recomendado |
+
+**No hace falta instalar Python por separado:** uv descarga Python 3.12 automáticamente la primera vez. **Tampoco hace falta instalar PostgreSQL:** corre dentro de Docker.
+
+Espacio en disco: unos 3 GB (Docker Desktop, la imagen de PostgreSQL, Python y las dependencias de Node).
 
 ---
 
-## 7. Instalación y ejecución
+## 7. Instalación paso a paso
 
-### 7.1 Clonar y configurar
+Esta guía lleva el proyecto desde cero hasta tener la API funcionando en su computadora. Siga los pasos **en orden** y no se salte las comprobaciones: cada una confirma que el paso anterior quedó bien.
 
+Los comandos se escriben en una **terminal**:
+
+| Sistema | Qué terminal usar |
+|---|---|
+| **Windows** | **PowerShell**. Búsquelo en el menú Inicio como "PowerShell". También sirve la terminal integrada de Visual Studio Code (menú *Terminal → New Terminal*) |
+| **macOS** | La aplicación **Terminal** |
+| **Linux** | La terminal de su distribución |
+
+Cuando un comando es distinto según el sistema, aparece en dos bloques: **Windows (PowerShell)** y **macOS / Linux**.
+
+> **Importante:** después de instalar un programa, **cierre la terminal y abra una nueva**. Si no lo hace, la terminal no reconoce el programa recién instalado y el comando da error.
+
+---
+
+### Paso 1. Instalar Git
+
+Git sirve para descargar el código desde GitHub.
+
+**Windows:**
+1. Descárguelo de <https://git-scm.com/download/win>.
+2. Ejecute el instalador y deje **todas las opciones por defecto** (Next, Next… Install).
+
+**macOS:** en la Terminal ejecute `xcode-select --install` y acepte.
+
+**Linux (Ubuntu / Debian):** `sudo apt update && sudo apt install -y git`
+
+**Comprobación** (en una terminal nueva):
+```
+git --version
+```
+Debe mostrar algo como `git version 2.47.0`.
+
+---
+
+### Paso 2. Instalar Docker
+
+Docker corre la base de datos PostgreSQL dentro de un "contenedor", sin instalar PostgreSQL en su computadora.
+
+**Windows:**
+1. Descargue **Docker Desktop** de <https://www.docker.com/products/docker-desktop/>.
+2. Ejecute el instalador. Deje marcada la opción **"Use WSL 2 instead of Hyper-V"**.
+3. **Reinicie la computadora** cuando lo pida.
+4. Abra **Docker Desktop** desde el menú Inicio, acepte los términos y espere a que la ballena de la barra de tareas deje de moverse y diga **"Engine running"**. Puede omitir el inicio de sesión (*Skip*).
+
+> Si Docker Desktop dice que falta WSL o que la virtualización no está habilitada, vea [Problemas comunes](#18-problemas-comunes).
+
+**macOS:** descargue Docker Desktop de la misma página (elija Apple Silicon o Intel, según su Mac), arrástrelo a Aplicaciones y ábralo.
+
+**Linux:** siga la guía oficial de Docker Engine para su distribución: <https://docs.docker.com/engine/install/>. Después, para usar Docker sin `sudo`: `sudo usermod -aG docker $USER` y cierre sesión.
+
+**Comprobación:**
+```
+docker --version
+docker compose version
+```
+Deben mostrar las versiones, por ejemplo `Docker version 27.3.1` y `Docker Compose version v2.30.3`.
+
+> **Docker Desktop tiene que estar abierto** cada vez que trabaje en el proyecto. Si está cerrado, los comandos `docker` fallan con un error como `cannot connect to the Docker daemon`.
+
+---
+
+### Paso 3. Instalar uv (para la API)
+
+uv instala Python 3.12 y todas las librerías de la API con un solo comando.
+
+**Windows (PowerShell):**
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+**macOS / Linux:**
 ```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**Cierre la terminal y abra una nueva.** Luego compruebe:
+```
+uv --version
+```
+Debe mostrar algo como `uv 0.9.0`.
+
+---
+
+### Paso 4. Instalar Node.js y pnpm (solo para la web y el panel)
+
+Si solo va a trabajar con la API, puede saltarse este paso y volver a él después.
+
+1. Descargue **Node.js LTS** de <https://nodejs.org/> e instálelo con las opciones por defecto.
+2. Cierre la terminal, abra una nueva e instale pnpm:
+   ```
+   npm install -g pnpm
+   ```
+
+**Comprobación:**
+```
+node --version
+pnpm --version
+```
+Deben mostrar, por ejemplo, `v22.11.0` y `9.15.0` (o superiores).
+
+> En Windows, si `pnpm --version` dice que *la ejecución de scripts está deshabilitada en este sistema*, vea [Problemas comunes](#18-problemas-comunes).
+
+---
+
+### Paso 5. Descargar el proyecto
+
+Elija una carpeta donde guardar el proyecto, por ejemplo `Documentos`, y ejecute:
+
+**Windows (PowerShell):**
+```powershell
+cd $HOME\Documents
 git clone https://github.com/WilverEmilio/hotel_horiani.git
 cd hotel_horiani
+```
+
+**macOS / Linux:**
+```bash
+cd ~
+git clone https://github.com/WilverEmilio/hotel_horiani.git
+cd hotel_horiani
+```
+
+**Comprobación:** al listar los archivos (`ls`) deben aparecer `apps`, `db`, `docker-compose.yml`, `.env.example` y `README.md`.
+
+> **De aquí en adelante, todos los comandos se ejecutan desde la carpeta `hotel_horiani`** (la raíz del proyecto), salvo cuando se indique otra.
+
+---
+
+### Paso 6. Crear el archivo `.env`
+
+El archivo `.env` guarda las contraseñas y la configuración. **No se sube a GitHub**, así que cada persona crea el suyo a partir de la plantilla `.env.example`.
+
+**6.1 Copiar la plantilla:**
+
+**Windows (PowerShell):**
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS / Linux:**
+```bash
 cp .env.example .env
 ```
 
-Abrir `.env` y completar **todas** las variables (ver [sección 8](#8-variables-de-entorno)). Docker no arranca si falta alguna obligatoria.
+**6.2 Generar tres valores secretos.** Ejecute este comando **tres veces** y copie cada resultado en un bloc de notas:
+```
+uv run --no-project python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+La primera vez tarda un poco, porque uv descarga Python. Cada ejecución muestra un texto distinto, parecido a `q3Zt8xV0b1kR7mN2pL5sW9yC4hJ6dF0aE8uI2oT1gB3`.
 
-### 7.2 Base de datos
+**6.3 Llenar el `.env`.** Ábralo con su editor (en Visual Studio Code: `code .env`) y complete las **tres líneas marcadas con OBLIGATORIO**:
 
-```bash
+| Variable | Qué poner |
+|---|---|
+| `POSTGRES_PASSWORD` | El primer valor generado |
+| `API_DB_PASSWORD` | El segundo valor generado |
+| `JWT_SECRETO` | El tercer valor generado (tiene que tener al menos 32 caracteres) |
+
+El resto ya trae valores que funcionan en desarrollo. Así debe verse el inicio del archivo, con sus propios valores:
+```dotenv
+POSTGRES_USER=horiani
+POSTGRES_PASSWORD=q3Zt8xV0b1kR7mN2pL5sW9yC4hJ6dF0aE8uI2oT1gB3
+POSTGRES_DB=hotel_horiani
+POSTGRES_PORT=5432
+API_DB_USER=horiani_app
+API_DB_PASSWORD=Hn4pQ8rT2vX6zB0dF3gJ7kM1nP5sV9wY2aC6eG0iK4m
+CARGAR_DATOS_PRUEBA=true
+CONTRASENA_DATOS_PRUEBA=Prueba2026!
+...
+JWT_SECRETO=Lm7nB2vC9xZ4aS6dF1gH8jK3lQ5wE0rT7yU2iO9pA4s
+```
+
+Reglas del archivo:
+- **Sin espacios** alrededor del `=` y **sin comillas**.
+- Una variable por línea. Las líneas que empiezan con `#` son comentarios.
+- **Guarde el archivo** antes de seguir.
+
+> Si ya tiene otro PostgreSQL instalado en su computadora, cambie `POSTGRES_PORT=5432` por `POSTGRES_PORT=5433`.
+
+La explicación de todas las variables está en la [sección 9](#9-variables-de-entorno).
+
+---
+
+### Paso 7. Levantar la base de datos
+
+Con Docker Desktop abierto, desde la raíz del proyecto:
+
+```
 docker compose up -d
-docker compose logs -f postgres
 ```
 
-La primera vez, PostgreSQL ejecuta los 28 scripts de `db/scripts` (y los datos de prueba si `CARGAR_DATOS_PRUEBA=true`). Con datos de prueba tarda unos segundos más. Cuando el log muestra `database system is ready to accept connections` después de los scripts, está lista.
+La primera vez, Docker descarga la imagen de PostgreSQL 16 (unos 150 MB) y luego ejecuta los scripts de `db/scripts`, que crean las tablas, los stored procedures y los datos de prueba. **Tarda entre 30 segundos y 2 minutos.**
 
-Comprobar:
-
-```bash
-docker compose ps        # STATUS debe decir "healthy"
-docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> \
-  -c "SELECT count(*) AS scripts FROM version_esquema;"
+**Comprobación 1. El contenedor está sano:**
 ```
+docker compose ps
+```
+Repita el comando hasta que la columna `STATUS` diga **`Up … (healthy)`**. Si dice `(health: starting)`, espere unos segundos más.
 
-Debe dar 28 (29 con datos de prueba).
+**Comprobación 2. Los scripts terminaron sin errores:**
+```
+docker compose logs postgres
+```
+Al final debe aparecer `database system is ready to accept connections` y **ninguna** línea con `ERROR` o `FATAL`.
 
-> **Los scripts solo se ejecutan cuando el volumen está vacío.** Para aplicar cambios en los scripts o cambiar `CARGAR_DATOS_PRUEBA`, hay que recrear la base: `docker compose down -v && docker compose up -d` (esto **borra todos los datos**).
+**Comprobación 3. Se aplicaron todos los scripts:**
+```
+docker compose exec postgres psql -U horiani -d hotel_horiani -c "SELECT count(*) FROM version_esquema;"
+```
+Debe dar **30** (29 scripts más la carga de datos de prueba). Si cambió `POSTGRES_USER` o `POSTGRES_DB` en el `.env`, use esos valores en lugar de `horiani` y `hotel_horiani`.
 
-Conexión desde un cliente gráfico (DBeaver, pgAdmin): host `127.0.0.1`, puerto `POSTGRES_PORT`, base `POSTGRES_DB`, usuario `POSTGRES_USER`. El puerto solo se publica en `127.0.0.1`, no en la red.
+> Si aparece `password authentication failed`, `role "…" does not exist` o el contenedor no queda `healthy`, vea [Problemas comunes](#18-problemas-comunes).
 
-### 7.3 API
+---
 
-```bash
+### Paso 8. Instalar las dependencias de la API
+
+```
 cd apps/api
-python3 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+uv sync
 ```
 
-Comprobar: <http://127.0.0.1:8000/health> → `{"status": "ok"}`. Documentación interactiva: <http://127.0.0.1:8000/docs>.
+uv lee `pyproject.toml` y `uv.lock`, descarga Python 3.12 si no lo tiene, crea el entorno virtual `apps/api/.venv` e instala FastAPI, psycopg, Argon2, PyJWT, APScheduler, Ruff, pytest y lo demás, con las versiones exactas del `uv.lock`.
 
-### 7.4 Frontend
+**Comprobación:** al final debe decir algo como `Installed 74 packages` (el número puede variar) y ningún `error`.
 
-Desde la raíz:
+---
 
-```bash
+### Paso 9. Arrancar la API
+
+Desde `apps/api`:
+```
+uv run fastapi dev app/main.py
+```
+
+Debe ver algo parecido a esto:
+```
+ ⚡️ Starting FastAPI in development mode
+ 🌐 Server started at http://127.0.0.1:8000
+    Documentation at http://127.0.0.1:8000/docs
+...
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Waiting for application startup.
+... INFO horiani.semillas: Contraseña de prueba definida para 90 usuarios
+... INFO apscheduler.scheduler: Scheduler started
+... INFO horiani.jobs: Tareas programadas iniciadas
+INFO:     Application startup complete.
+```
+
+- `Contraseña de prueba definida para 90 usuarios` aparece **solo la primera vez**: es cuando la API pone la contraseña `CONTRASENA_DATOS_PRUEBA` a los usuarios de prueba. Las siguientes veces ya no sale, porque ya la tienen.
+- Las líneas `Adding job tentatively` de APScheduler son normales.
+- **Deje esta terminal abierta** mientras use la API. Para detenerla, presione `Ctrl + C`.
+
+**Comprobación 1. La API ve la base de datos.** Abra en el navegador <http://localhost:8000/health>. Debe mostrar:
+```json
+{"mensaje":"API funcionando correctamente","datos":{"baseDeDatos":"ok"}}
+```
+
+**Comprobación 2. Iniciar sesión desde la documentación interactiva:**
+1. Abra <http://localhost:8000/docs>. Aparece la lista de todas las rutas, agrupadas por módulo.
+2. Busque **`POST /api/v1/auth/iniciar-sesion`**, ábrala y pulse **Try it out**.
+3. En el cuerpo escriba:
+   ```json
+   { "correo": "admin@horiani.test", "contrasena": "Prueba2026!" }
+   ```
+   y pulse **Execute**. Debe responder **200**, con un `accessToken` en la respuesta.
+4. Copie el `accessToken` (sin comillas), pulse el botón **Authorize** (el candado de arriba a la derecha), péguelo y pulse **Authorize**.
+5. Pruebe `GET /api/v1/auth/perfil` → **200** con `"rol": "administrador"`.
+
+**¡Listo! La API está funcionando.** Para la web y el panel, siga con el paso 10.
+
+---
+
+### Paso 10. Web y panel (opcional)
+
+Abra **otra terminal** (deje la de la API abierta) y, desde la **raíz** del proyecto:
+
+```
 pnpm install
-pnpm --filter web dev             # página web
-pnpm --filter dashboard dev       # panel administrativo
 ```
 
-### 7.5 Todo junto
+Luego, cada aplicación en su propia terminal:
 
-Con la base levantada y el entorno de Python creado en `apps/api/venv`:
+```
+pnpm --filter web dev
+```
+```
+pnpm --filter dashboard dev
+```
 
-```bash
+| Aplicación | Dirección |
+|---|---|
+| Página web | <http://localhost:4321> |
+| Panel administrativo | <http://localhost:5173> |
+| API | <http://localhost:8000> (documentación en `/docs`) |
+
+### Paso 11. Todo junto con un solo comando (opcional)
+
+Con la base levantada (paso 7) y las dependencias instaladas (pasos 8 y 10), desde la raíz:
+```
 pnpm dev
 ```
-
-Levanta la API, la web y el panel en paralelo (salidas con prefijo `API`, `WEB`, `DASH`). En Windows, el script usa `venv/bin/uvicorn`; ahí la ruta es `venv\Scripts\uvicorn`, así que conviene levantar la API por separado.
+Levanta la API, la web y el panel en la misma terminal. Cada línea lleva un prefijo de color: `[API]`, `[WEB]` o `[DASH]`. `Ctrl + C` detiene los tres.
 
 ---
 
-## 8. Variables de entorno
+## 8. Uso diario
 
-Archivo `.env` en la raíz (nunca se sube: está en `.gitignore`). Plantilla en `.env.example`.
+Una vez instalado, no hay que repetir la instalación. Estos son los comandos del día a día:
 
-| Variable | Obligatoria | Ejemplo | Descripción |
-|---|---|---|---|
-| `POSTGRES_USER` | Sí | `horiani` | Usuario dueño de la base. Crea tablas y stored procedures. **No lo usa la API** |
-| `POSTGRES_PASSWORD` | Sí | — | Contraseña del dueño |
-| `POSTGRES_DB` | No (por defecto `hotel_horiani`) | `hotel_horiani` | Nombre de la base |
-| `POSTGRES_PORT` | No (por defecto `5432`) | `5432` | Puerto local. Cambiarlo si ya hay otro PostgreSQL en la máquina |
-| `API_DB_USER` | Sí | `horiani_app` | Usuario con el que se conecta la API; solo puede ejecutar stored procedures. Debe ser distinto de `POSTGRES_USER` |
-| `API_DB_PASSWORD` | Sí | — | Contraseña del usuario de la API |
-| `CARGAR_DATOS_PRUEBA` | No (por defecto `false`) | `true` | `true` carga hoteles, habitaciones, personal y meses de reservaciones de prueba. **`false` en producción** |
-| `CONTRASENA_DATOS_PRUEBA` | Solo con datos de prueba | — | Contraseña que el backend pondrá a los usuarios de prueba (ver [sección 9](#9-usuarios-de-prueba)) |
+| Quiero… | Comando | Desde |
+|---|---|---|
+| Encender la base de datos | `docker compose up -d` (con Docker Desktop abierto) | Raíz |
+| Apagar la base sin perder datos | `docker compose stop` | Raíz |
+| Arrancar la API | `uv run fastapi dev app/main.py` | `apps/api` |
+| Arrancar todo | `pnpm dev` | Raíz |
+| Revisar el estilo del código de la API | `uv run ruff check app` | `apps/api` |
+| Ver los logs de la base | `docker compose logs -f postgres` (`Ctrl + C` para salir) | Raíz |
+| Abrir una consola SQL | `docker compose exec postgres psql -U horiani -d hotel_horiani` (`\q` para salir) | Raíz |
+| Crear el administrador de producción | `uv run python -m app.semillas.administrador correo@dominio.com` | `apps/api` |
 
-> Si `CARGAR_DATOS_PRUEBA` no está en el `.env`, Docker usa `false` y la base queda **sin datos**. Las variables de la API (JWT, pasarela, correo) se agregarán con el backend.
+### Después de descargar cambios (`git pull`)
 
-Usar contraseñas largas y distintas. Para generar una:
+| Si cambió… | Haga |
+|---|---|
+| `apps/api/pyproject.toml` o `uv.lock` | `uv sync` en `apps/api` |
+| Algún `package.json` o `pnpm-lock.yaml` | `pnpm install` en la raíz |
+| Algún archivo de `db/scripts` | Recrear la base (ver abajo) |
+| `.env.example` | Comparar con su `.env` y agregar las variables nuevas |
 
-```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(24))"
+### Recrear la base de datos desde cero
+
+Los scripts de `db/scripts` **solo se ejecutan cuando la base está vacía**. Para aplicar cambios en los scripts, o para volver a los datos de prueba originales:
 ```
+docker compose down -v
+docker compose up -d
+```
+> ⚠️ `down -v` **borra todos los datos** de la base. Después, al arrancar la API, se vuelven a poner las contraseñas de prueba.
+
+### Conectarse con un programa gráfico (DBeaver, pgAdmin)
+
+| Campo | Valor |
+|---|---|
+| Host | `127.0.0.1` |
+| Puerto | El de `POSTGRES_PORT` (por defecto `5432`) |
+| Base de datos | `hotel_horiani` |
+| Usuario / contraseña | `POSTGRES_USER` / `POSTGRES_PASSWORD` del `.env` |
+
+Con el usuario de la API (`API_DB_USER`) **no** se pueden ver tablas: es lo esperado, porque ese usuario solo ejecuta stored procedures.
 
 ---
 
-## 9. Usuarios de prueba
+## 9. Variables de entorno
 
-Solo existen si `CARGAR_DATOS_PRUEBA=true`. Se crean **sin contraseña** (la base de datos no genera hashes de contraseña); cuando esté el backend, al arrancar en desarrollo les pondrá la contraseña de `CONTRASENA_DATOS_PRUEBA`. Hasta entonces no se puede iniciar sesión con ellos.
+Todas van en el archivo `.env` de la **raíz** del proyecto. Las leen Docker (base de datos) y la API. La plantilla con comentarios es `.env.example`.
+
+### Base de datos
+
+| Variable | Obligatoria | Valor de ejemplo | Para qué |
+|---|---|---|---|
+| `POSTGRES_USER` | Sí | `horiani` | Usuario dueño de la base: crea tablas y stored procedures. **No lo usa la API** |
+| `POSTGRES_PASSWORD` | Sí | (aleatoria) | Contraseña del dueño |
+| `POSTGRES_DB` | Sí | `hotel_horiani` | Nombre de la base. **No la deje vacía**: la API la necesita |
+| `POSTGRES_PORT` | No (`5432`) | `5432` | Puerto en su computadora. Cámbielo si ya hay otro PostgreSQL |
+| `API_DB_USER` | Sí | `horiani_app` | Usuario con el que se conecta la API. Solo ejecuta stored procedures. Debe ser distinto de `POSTGRES_USER` |
+| `API_DB_PASSWORD` | Sí | (aleatoria) | Contraseña del usuario de la API |
+| `CARGAR_DATOS_PRUEBA` | No (`false`) | `true` | `true` carga datos de prueba al crear la base. **`false` en producción** |
+| `CONTRASENA_DATOS_PRUEBA` | Con datos de prueba | `Prueba2026!` | Contraseña que la API pone a los usuarios de prueba. Mínimo 8 caracteres |
+
+> `POSTGRES_*`, `API_DB_*` y `CARGAR_DATOS_PRUEBA` **solo se aplican la primera vez** que se crea la base. Si los cambia después, tiene que recrear la base (`docker compose down -v`).
+
+### API
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `ENTORNO` | `desarrollo` | `desarrollo`, `pruebas` o `produccion`. En producción se ocultan `/docs` y `/openapi.json`, y no se ponen contraseñas de prueba |
+| `DB_HOST` | `127.0.0.1` | Dónde está PostgreSQL visto desde la API |
+| `DB_POOL_MIN` / `DB_POOL_MAX` | `2` / `10` | Conexiones abiertas a la base |
+| `JWT_SECRETO` | — (**obligatoria**) | Firma de los access tokens. Mínimo 32 caracteres, aleatoria. Si se cambia, se cierran todas las sesiones |
+| `JWT_MINUTOS_ACCESO` | `15` | Duración del access token |
+| `REFRESH_DIAS` | `7` | Duración del refresh token (la sesión) |
+| `COOKIE_NOMBRE` | `horiani_refresh` | Nombre de la cookie del refresh token (web) |
+| `COOKIE_DOMINIO` | (vacío) | Dominio de la cookie. Vacío = el de la API |
+| `COOKIE_SEGURA` | `false` | `true` = la cookie solo viaja por HTTPS. **Obligatorio `true` en producción** |
+| `COOKIE_SAMESITE` | `lax` | `lax`, `strict` o `none` (`none` exige `COOKIE_SEGURA=true`) |
+| `ORIGENES_CORS` | `http://localhost:4321,http://localhost:5173` | Direcciones de la web y el panel que pueden llamar a la API, separadas por coma |
+| `URL_API` | `http://localhost:8000` | Dirección pública de la API (para la página de pago simulada) |
+| `URL_WEB` | `http://localhost:4321` | Dirección de la web (a dónde vuelve el cliente después de pagar y los enlaces de contraseña) |
+| `PASARELA` | `simulada` | Pasarela de pago. Por ahora solo `simulada`, que **no se permite en producción** |
+| `PASARELA_SECRETO_WEBHOOK` | (vacío) | Clave para firmar los avisos de la pasarela. Vacío en desarrollo |
+| `ENLACE_CONTRASENA_HORAS` | `24` | Vigencia del enlace para definir contraseña (1 a 72) |
+| `TAREAS_ACTIVAS` | `true` | Activa las tareas programadas. Si hay varias copias de la API, solo una debe tenerlas en `true` |
+
+---
+
+## 10. Usuarios de prueba
+
+Existen solo si `CARGAR_DATOS_PRUEBA=true`. **Todos usan la contraseña de `CONTRASENA_DATOS_PRUEBA`** (en `.env.example`: `Prueba2026!`), que la API les pone al arrancar en desarrollo.
 
 | Correo | Rol | Puede |
 |---|---|---|
 | `admin@horiani.test` | Administrador | Todo, en los 4 hoteles |
-| `oficinista@horiani.test` | Oficinista | Recepción + asistencia, cupones, reembolsos, reportes (Hotel Horiani) |
-| `recepcion@horiani.test`, `recepcion2@horiani.test` | Operador | Reservaciones, check-in/out, cobros, clientes (Hotel Horiani) |
+| `oficinista@horiani.test` | Oficinista | Recepción, asistencia, cupones, reembolsos, reportes y mantenimiento (Hotel Horiani) |
+| `recepcion@horiani.test`, `recepcion2@horiani.test` | Operador | Reservaciones, check-in y check-out, cobros, clientes, limpieza y mantenimiento (Hotel Horiani) |
 | `recepcion.sede2@horiani.test` … `recepcion.sede4@horiani.test` | Operador | Lo mismo, en su sede |
-| `limpieza@horiani.test` | Limpieza | Tareas de limpieza, colocar blancos, consumir insumos |
-| `lavanderia@horiani.test` | Lavandería | Lotes de lavandería |
-| `cliente@horiani.test`, `cliente1@correo.test` … `cliente80@correo.test` | Cliente | Reservar y ver sus reservaciones |
+| `limpieza@horiani.test` | Limpieza | Tareas de limpieza, colocar blancos, consumir insumos, reportar daños |
+| `lavanderia@horiani.test` | Lavandería | Lotes de lavandería y bajas de blancos |
+| `cliente@horiani.test`, `cliente1@correo.test` … `cliente80@correo.test` | Cliente | Reservar, pagar y ver sus reservaciones |
 
-Datos incluidos: 4 hoteles (46 habitaciones), 401 clientes, 2 634 reservaciones (pasadas y futuras), 4 291 pagos, cupones `BIENVENIDA10`, `XELA50` y `NAVIDAD15`, asistencia, inventario, limpieza y mantenimiento. Detalle en [`db/scripts/README.md`](db/scripts/README.md#12-datos-de-prueba).
+Datos incluidos: 4 hoteles (46 habitaciones), 401 clientes, unas 2 600 reservaciones (pasadas y futuras), más de 4 000 pagos, cupones `BIENVENIDA10`, `XELA50` y `NAVIDAD15`, asistencia, inventario, limpieza y mantenimiento. Detalle en [`db/README.md`](db/README.md#12-datos-de-prueba).
+
+> Las fechas de los datos de prueba se calculan a partir del día en que se crea la base. Por eso las fechas cercanas casi siempre tienen reservaciones: para probar bloqueos o reservaciones nuevas, use fechas de varios meses adelante.
 
 ---
 
-## 10. Base de datos
+## 11. API
 
-**Toda la documentación de la base está en [`db/scripts/README.md`](db/scripts/README.md)**: cómo se ejecutan los scripts, convenciones, seguridad, contrato con la API (errores, paginación, idempotencia, tareas programadas), diagrama entidad-relación, ciclos de vida, matriz de permisos, catálogo de los 132 stored procedures, decisiones técnicas, pruebas realizadas y diccionario de datos.
+**La documentación completa está en [`apps/api/README.md`](apps/api/README.md)**: estructura por capas, cómo viaja una petición, formato de respuestas y errores, autenticación, todas las rutas, pagos, tareas programadas y cómo agregar un módulo nuevo.
 
 Resumen:
 
 | | |
 |---|---|
+| Dirección base | `http://localhost:8000/api/v1` |
+| Documentación interactiva | <http://localhost:8000/docs> (solo fuera de producción) |
+| Formato | JSON con claves en **camelCase** |
+| Respuesta correcta | `{ "mensaje": "...", "datos": ... }` |
+| Error | `{ "codigo": "...", "mensaje": "...", "detalles": [...] }` |
+| Autenticación | `Authorization: Bearer <accessToken>`; refresh token en cookie (web) o en el cuerpo (móvil, con `X-Cliente: movil`) |
+| Módulos | autenticación, usuarios, hoteles, habitaciones, reservaciones, pagos, clientes, empleados (turnos y asistencia), inventario y lavandería, limpieza, mantenimiento, cupones, contenido web, reportes, bitácora |
+| Tareas programadas | Vencer reservaciones sin pago (cada minuto) y sincronizar mantenimiento (00:05) |
+
+---
+
+## 12. Base de datos
+
+**Toda la documentación de la base está en [`db/README.md`](db/README.md)**: cómo se ejecutan los scripts, convenciones, seguridad, contrato con la API, diagrama entidad-relación, ciclos de vida, matriz de permisos, catálogo de los 135 stored procedures, decisiones técnicas, pruebas y diccionario de datos.
+
+| | |
+|---|---|
 | Motor | PostgreSQL 16 |
-| Tablas | 41 en 7 áreas: seguridad, hoteles y habitaciones, clientes y personal, reservaciones y pagos, inventario y lavandería, limpieza y mantenimiento, bitácora y contenido web |
-| Stored procedures | 132 públicos para la API + 31 rutinas internas |
+| Tablas | 42 en 7 áreas: seguridad, hoteles y habitaciones, clientes y personal, reservaciones y pagos, inventario y lavandería, limpieza y mantenimiento, bitácora y contenido web |
+| Stored procedures | 135 públicos para la API + 31 rutinas internas |
 | Acceso | La API solo ejecuta stored procedures; no tiene permisos sobre tablas |
 | Errores | SQLSTATE propio `HH401`, `HH403`, `HH404`, `HH409`, `HH422`, `HH423` → mismo código HTTP |
 | Concurrencia | Restricciones de exclusión sobre rangos de fechas + bloqueos de fila: imposible reservar dos veces la misma habitación |
@@ -295,20 +637,20 @@ erDiagram
     habitacion ||--o{ bloqueo_habitacion : mantenimiento
 ```
 
-(Diagrama resumido; el completo, con las 41 tablas, está en el README de la base.)
+(Diagrama resumido; el completo está en el README de la base.)
 
 ---
 
-## 11. Reglas de negocio principales
+## 13. Reglas de negocio principales
 
-Acordadas con el cliente. La versión completa está en el documento de reglas de negocio del proyecto y su implementación en el README de la base.
+Acordadas con el cliente. La versión completa está en el documento de reglas de negocio del proyecto, y su implementación en el README de la base.
 
 **Reservaciones**
 - Se necesita cuenta para reservar en línea. En recepción se puede registrar un cliente sin cuenta.
 - Una reservación puede tener varias habitaciones, todas con las mismas fechas.
 - El cliente puede escoger el número de habitación o dejar que el sistema asigne una libre.
 - Check-in a cualquier hora desde el día de entrada; check-out a las **11:00**.
-- Al reservar en línea la habitación queda apartada **15 minutos** para pagar el anticipo; si no se paga, la reservación expira y la habitación se libera.
+- Al reservar en línea, la habitación queda apartada **15 minutos** para pagar el anticipo. Si no se paga, la reservación expira y la habitación se libera.
 
 **Precios y pagos**
 - Precios **fijos** por tipo de habitación, **con IVA incluido**. Solo el administrador los cambia; para feriados hay tarifas especiales por fechas.
@@ -330,21 +672,45 @@ Acordadas con el cliente. La versión completa está en el documento de reglas d
 
 ---
 
-## 12. Seguridad
+## 14. Seguridad
 
 - **Credenciales solo en `.env`**, nunca en el código ni en los scripts. `.env` está en `.gitignore`.
 - **Dos usuarios de base de datos:** el dueño (solo para crear la base) y el de la API (solo ejecuta stored procedures).
-- **Sin SQL armado con texto:** la API llama stored procedures con parámetros; los stored procedures no usan SQL dinámico.
-- **Contraseñas con hash** calculado en la API; la base nunca recibe la contraseña.
-- **Access token corto + refresh token rotativo** guardado como hash; reutilizar un refresh token cierra todas las sesiones del usuario.
+- **Sin SQL armado con texto:** la API llama stored procedures con parámetros, y los stored procedures no usan SQL dinámico.
+- **Contraseñas con Argon2id**, calculadas en la API: la base nunca recibe la contraseña.
+- **Access token corto (15 min) + refresh token rotativo** (7 días) guardado como hash. Reutilizar un refresh token cierra todas las sesiones del usuario.
 - **5 intentos fallidos** de inicio de sesión bloquean la cuenta 15 minutos.
-- **Permisos validados dos veces:** en la API y dentro de cada stored procedure (incluido el hotel).
+- **Permisos validados dentro de cada stored procedure** (incluido el hotel): aunque la API tuviera un error, la base no deja pasar la operación.
+- **Pagos:** la reservación solo se confirma con el aviso de la pasarela firmado con HMAC-SHA256; el navegador no puede confirmar un pago.
+- **Doble clic y reintentos:** las operaciones de dinero usan `Idempotency-Key`, y la segunda llamada devuelve el resultado de la primera.
 - **El puerto de PostgreSQL** solo se publica en `127.0.0.1`.
-- **Nada se borra:** usuarios, clientes, empleados, reservaciones y pagos tienen triggers que impiden eliminarlos; los pagos y montos de reservaciones no se pueden modificar.
+- **Nada se borra:** usuarios, clientes, empleados, reservaciones y pagos tienen triggers que impiden eliminarlos, y los pagos y montos de reservaciones no se pueden modificar.
 
 ---
 
-## 13. Convenciones de trabajo
+## 15. Puesta en producción
+
+El servidor de producción todavía no está definido. Lo mínimo que hay que cambiar:
+
+1. En el `.env` del servidor:
+   - `ENTORNO=produccion`
+   - `CARGAR_DATOS_PRUEBA=false` **antes** de crear la base por primera vez.
+   - Contraseñas y `JWT_SECRETO` nuevos, distintos a los de desarrollo.
+   - `COOKIE_SEGURA=true` (la API debe estar detrás de HTTPS).
+   - `URL_API`, `URL_WEB` y `ORIGENES_CORS` con los dominios reales.
+2. Crear el primer administrador (la base empieza sin usuarios):
+   ```
+   cd apps/api
+   uv run python -m app.semillas.administrador admin@dominio-del-hotel.com
+   ```
+   Pide la contraseña (mínimo 12 caracteres) sin mostrarla. Si se corre otra vez, no cambia nada.
+3. Arrancar la API sin recarga automática, por ejemplo: `uv run fastapi run app/main.py`.
+
+> **Bloqueo actual:** la API **no arranca** con `ENTORNO=produccion` y `PASARELA=simulada`, a propósito, para que nunca se acepten pagos falsos en producción. Hasta que el cliente elija BAC o VisaNet y se integre su pasarela, la API solo puede correr en desarrollo o pruebas.
+
+---
+
+## 16. Convenciones de trabajo
 
 ### Commits
 
@@ -352,7 +718,7 @@ Mensajes en español con prefijo:
 
 | Prefijo | Uso | Ejemplo |
 |---|---|---|
-| `Tarea:` | Funcionalidad nueva | `Tarea: se agregaron los procedimientos almacenados de pagos` |
+| `TAREA:` | Funcionalidad nueva | `TAREA: se agregó el módulo de reportes` |
 | `FIX:` | Corrección | `FIX: se arregló la ruta de procedimientos almacenados` |
 
 ### Base de datos
@@ -360,38 +726,78 @@ Mensajes en español con prefijo:
 - Nombres en minúsculas con guion bajo; tablas en singular; llave primaria `id_<tabla>`.
 - Stored procedures `sp_<modulo>_<accion>`; parámetros `p_`, variables `v_`.
 - Dinero en `DECIMAL(10,2)`; fechas y horas en `TIMESTAMPTZ`.
-- Un cambio de estructura en producción = un script nuevo numerado; nunca editar uno ya aplicado. Ver [`db/scripts/README.md`](db/scripts/README.md#16-cómo-agregar-o-cambiar-un-script).
+- Un cambio de estructura en producción = un script nuevo numerado; nunca editar uno ya aplicado. Ver [`db/README.md`](db/README.md#16-cómo-agregar-o-cambiar-un-script).
+
+### API
+
+- Un módulo por carpeta, con las capas `rutas → controladores → servicios → repositorios` y `esquemas`. Ver [`apps/api/README.md`](apps/api/README.md#13-cómo-agregar-un-módulo-nuevo).
+- Antes de cada commit: `uv run ruff check app` sin errores.
 
 ### Código
 
-- Idioma del dominio en español (nombres de tablas, campos, endpoints y mensajes al usuario).
+- Idioma del dominio en español (nombres de tablas, campos, rutas y mensajes al usuario).
 - Montos en quetzales (`Q`), fechas en hora de Guatemala.
 
 ---
 
-## 14. Pendientes con el cliente
+## 17. Pendientes con el cliente
 
 | Pendiente | Impacto | Mientras tanto |
 |---|---|---|
 | Política de cancelación y de no presentación | Cuánto se reembolsa | El personal decide el reembolso en cada caso |
-| Pasarela de pago: BAC o VisaNet | Integración de pagos en línea | Pasarela simulada |
-| Servicio de correo | "Definir contraseña" y "olvidé mi contraseña" | Sin envío de correos |
+| Pasarela de pago: BAC o VisaNet | Pagos en línea reales y puesta en producción | Pasarela simulada (solo desarrollo) |
+| Servicio de correo | Enviar "definir contraseña" y "olvidé mi contraseña" | El personal genera el enlace desde el panel y lo comparte |
+| Servidor de producción | Dónde se publica el sistema | Todo es configurable por `.env` |
 | Nombres y direcciones de las sedes 2, 3 y 4 | Datos de los hoteles | "Hotel Horiani Sede N", "Dirección por definir" |
 | Precios reales por hotel | Tarifas | Q85 / Q150 / Q300 de prueba |
 
-Ninguno requiere cambiar la estructura de la base de datos: todos se configuran con datos.
+Ninguno requiere cambiar la estructura de la base de datos: todos se configuran con datos o con un adaptador nuevo en la API.
 
 ---
 
-## 15. Problemas comunes
+## 18. Problemas comunes
+
+### Instalación (Windows)
 
 | Síntoma | Causa | Solución |
 |---|---|---|
-| `Falta POSTGRES_USER en .env` al hacer `docker compose up` | Falta una variable obligatoria | Completar `.env` |
-| Cambié un script y no se refleja | Los scripts solo corren con el volumen vacío | `docker compose down -v && docker compose up -d` |
-| La base no tiene datos | `CARGAR_DATOS_PRUEBA` no está en `true` (o no estaba al crear el volumen) | Ponerlo en `true` y recrear el volumen |
-| `port is already allocated` | Otro PostgreSQL usa el puerto 5432 | Cambiar `POSTGRES_PORT` en `.env` |
-| El contenedor no queda `healthy` | Error en un script | `docker compose logs postgres` muestra el script y la línea |
-| `permission denied for table ...` conectado como `API_DB_USER` | Es lo esperado: ese usuario solo ejecuta stored procedures | Llamar el `sp_` correspondiente |
-| No puedo iniciar sesión con `admin@horiani.test` | Los usuarios de prueba no tienen contraseña hasta que el backend la ponga | Esperar al backend (Fase 1) |
-| `pnpm dev` falla en la API | No existe `apps/api/venv` | Crear el entorno virtual (sección 7.3) |
+| `git`, `docker`, `uv`, `node` o `pnpm` *no se reconoce como nombre de un cmdlet* | La terminal se abrió antes de instalar el programa | Cierre **todas** las terminales (también Visual Studio Code) y abra una nueva. Si sigue, reinicie la computadora |
+| Docker Desktop: *WSL 2 installation is incomplete* o *WSL needs updating* | Falta o está desactualizado WSL | En PowerShell **como administrador**: `wsl --install` (o `wsl --update`), y reinicie |
+| Docker Desktop: *Virtualization support not detected* | La virtualización está apagada en la BIOS | Entre a la BIOS (normalmente F2, F10 o Supr al encender), active *Intel VT-x* o *AMD-V / SVM* y guarde |
+| `pnpm : No se puede cargar el archivo … la ejecución de scripts está deshabilitada` | Política de PowerShell | En PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, responda `S` y abra una terminal nueva |
+| `error during connect` o `cannot connect to the Docker daemon` | Docker Desktop está cerrado | Ábralo y espere a que diga *Engine running* |
+
+### Base de datos
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `Falta POSTGRES_USER en .env` (u otra variable) | No existe el `.env` o le falta una variable | Revise el [paso 6](#paso-6-crear-el-archivo-env). El `.env` va en la **raíz**, no en `apps/api` |
+| `port is already allocated` o `address already in use` | Otro PostgreSQL usa el puerto 5432 | Cambie `POSTGRES_PORT=5433` en el `.env` y repita `docker compose up -d` |
+| En los logs: `password authentication failed for user …` o `role "…" does not exist`; el contenedor no queda `healthy` | En Windows, Git descargó los scripts `.sh` con finales de línea de Windows (CRLF) y fallaron | El `.gitattributes` lo evita en descargas nuevas. Si ya pasó: `git rm -r --cached db/scripts`, luego `git reset --hard`, y después `docker compose down -v` y `docker compose up -d` |
+| Cambié un script o el `.env` y no se refleja | Los scripts y las variables de la base solo se aplican con la base vacía | `docker compose down -v && docker compose up -d` (borra los datos) |
+| La base no tiene datos | `CARGAR_DATOS_PRUEBA` no estaba en `true` al crear la base | Póngalo en `true` y recree la base |
+| `version_esquema` da 29 en lugar de 30 | No se cargaron los datos de prueba | Igual que la fila anterior |
+| `permission denied for table …` conectado como `API_DB_USER` | Es lo esperado: ese usuario solo ejecuta stored procedures | Use el `sp_` correspondiente, o conéctese con `POSTGRES_USER` |
+
+### API
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `Field required` para `api_db_user`, `api_db_password` o `jwt_secreto` | Falta la variable en el `.env` o el `.env` no está en la raíz | Complételo (paso 6). La API busca el `.env` en la raíz del repositorio |
+| `JWT_SECRETO debe tener al menos 32 caracteres` | Secreto muy corto | Genere uno nuevo con el comando del paso 6.2 |
+| `connection refused` o `/health` responde 503 `sin_base_de_datos` | La base no está encendida, o el puerto no coincide | `docker compose ps` debe decir `healthy`. Revise que `POSTGRES_PORT` sea el mismo para Docker y la API |
+| `password authentication failed for user "horiani_app"` al arrancar la API | `API_DB_PASSWORD` cambió después de crear la base | Vuelva a la contraseña original o recree la base con `down -v` |
+| `ModuleNotFoundError: No module named 'app…'` | La API se corrió desde otra carpeta | Ejecute `uv run fastapi dev app/main.py` **desde `apps/api`** |
+| `No module named 'fastapi'` u otra librería | No se instalaron las dependencias | `uv sync` en `apps/api` |
+| `address already in use` en el puerto 8000 | Ya hay una API corriendo (quizás en otra terminal) | Ciérrela con `Ctrl + C`, o use otro puerto: `uv run fastapi dev app/main.py --port 8001` |
+| Iniciar sesión con `admin@horiani.test` da **401** | Los usuarios de prueba no tienen contraseña: `CONTRASENA_DATOS_PRUEBA` está vacía o tiene menos de 8 caracteres, o `ENTORNO=produccion` | Corríjalo y reinicie la API. Al arrancar debe salir `Contraseña de prueba definida para … usuarios` |
+| Iniciar sesión da **423** | 5 intentos fallidos seguidos | Espere 15 minutos |
+| `/docs` responde 404 | `ENTORNO=produccion` oculta la documentación | Use `ENTORNO=desarrollo` en su computadora |
+| `La pasarela simulada no se permite en producción` | `ENTORNO=produccion` con `PASARELA=simulada` | Ver [sección 15](#15-puesta-en-producción) |
+
+### Frontend
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `pnpm dev` falla en la línea `[API]` | La base está apagada o falta `uv sync` | Levante la base (paso 7) e instale la API (paso 8) |
+| El navegador muestra un error de **CORS** al llamar a la API | La dirección de la web no está en `ORIGENES_CORS` | Agréguela en el `.env` y reinicie la API |
