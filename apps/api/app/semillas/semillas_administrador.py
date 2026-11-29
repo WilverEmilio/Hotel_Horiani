@@ -6,7 +6,9 @@ from pydantic import TypeAdapter, ValidationError
 
 from ..config.base_de_datos import abrir_conexion, cerrar_conexion
 from ..config.entorno import obtener_configuracion
-from ..modulos.autenticacion.repositorios.autenticacion_repositorio import crear_administrador_semilla
+from ..modulos.autenticacion.repositorios.autenticacion_repositorio import (
+    crear_administrador_semilla,
+)
 from ..shared.errores.error_aplicacion import ErrorAplicacion
 from ..shared.esquemas.comunes import Correo
 from ..shared.utilidades.contrasena import hashear_contrasena
