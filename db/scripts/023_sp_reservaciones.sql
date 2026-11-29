@@ -27,6 +27,12 @@ BEGIN
     IF p_fecha_salida <= p_fecha_entrada THEN
         PERFORM interno.sp_comun_error('HH422', 'minimo_una_noche', 'La salida debe ser al menos un día después de la entrada');
     END IF;
+    IF p_fecha_salida - p_fecha_entrada > 30 THEN
+        PERFORM interno.sp_comun_error('HH422', 'demasiadas_noches', 'Una reservación puede tener como máximo 30 noches');
+    END IF;
+    IF p_fecha_entrada > interno.sp_comun_hoy() + 365 THEN
+        PERFORM interno.sp_comun_error('HH422', 'fecha_muy_lejana', 'Solo se puede reservar con hasta 365 días de anticipación');
+    END IF;
 END;
 $$;
 
@@ -278,12 +284,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM hotel h WHERE h.id_hotel = p_id_hotel AND h.activo) THEN
         PERFORM interno.sp_comun_error('HH404', 'hotel_no_encontrado', 'Hotel no encontrado');
     END IF;
-    IF p_fecha_salida - p_fecha_entrada > 30 THEN
-        PERFORM interno.sp_comun_error('HH422', 'demasiadas_noches', 'Una reservación puede tener como máximo 30 noches');
-    END IF;
-    IF p_fecha_entrada > interno.sp_comun_hoy() + 365 THEN
-        PERFORM interno.sp_comun_error('HH422', 'fecha_muy_lejana', 'Solo se puede reservar con hasta 365 días de anticipación');
-    END IF;
+    
 
     v_periodo := daterange(p_fecha_entrada, p_fecha_salida, '[)');
 

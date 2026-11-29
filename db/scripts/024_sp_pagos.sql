@@ -215,13 +215,6 @@ BEGIN
     v_actor := interno.sp_comun_obtener_actor(p_id_usuario_actor);
     PERFORM interno.sp_comun_exigir_permiso(v_actor, 'PAGOS_REGISTRAR');
     SELECT r.id_hotel INTO v_id_hotel FROM reservacion r WHERE r.id_reservacion = p_id_reservacion;
-    IF FOUND THEN
-        IF v_pago.id_reservacion <> p_id_reservacion OR v_pago.tipo <> p_tipo THEN
-            PERFORM interno.sp_comun_error('HH409', 'llave_reutilizada', 'La llave de idempotencia ya se usó en otro pago');
-        END IF;
-        
-    RETURN QUERY SELECT v_pago.id_pago, v_pago.monto, s.pagado, s.saldo, TRUE
-
     IF NOT FOUND THEN
         PERFORM interno.sp_comun_error('HH404', 'reservacion_no_encontrada', 'Reservación no encontrada');
     END IF;
@@ -241,9 +234,11 @@ BEGIN
     END IF;
 
     PERFORM pg_advisory_xact_lock(hashtextextended('pago:' || p_llave_idempotencia::text, 0));
-
     SELECT p.* INTO v_pago FROM pago p WHERE p.llave_idempotencia = p_llave_idempotencia;
     IF FOUND THEN
+        IF v_pago.id_reservacion <> p_id_reservacion OR v_pago.tipo <> p_tipo THEN
+            PERFORM interno.sp_comun_error('HH409', 'llave_reutilizada', 'La llave de idempotencia ya se usó en otro pago');
+        END IF;
         RETURN QUERY SELECT v_pago.id_pago, v_pago.monto, s.pagado, s.saldo, TRUE
                        FROM interno.sp_pagos_resumen(v_pago.id_reservacion) s;
         RETURN;
@@ -315,12 +310,6 @@ BEGIN
     v_actor := interno.sp_comun_obtener_actor(p_id_usuario_actor);
     PERFORM interno.sp_comun_exigir_permiso(v_actor, 'PAGOS_REEMBOLSAR');
     PERFORM interno.sp_comun_exigir_texto(p_motivo, 'motivo');
-
-    IF FOUND THEN
-        IF v_pago.tipo <> 'reembolso' OR v_pago.id_pago_origen IS DISTINCT FROM p_id_pago_origen THEN
-            PERFORM interno.sp_comun_error('HH409', 'llave_reutilizada', 'La llave de idempotencia ya se usó en otro pago');
-        END IF;
-        RETURN QUERY SELECT v_pago.id_pago, v_pago.monto,
         
     IF p_llave_idempotencia IS NULL THEN
         PERFORM interno.sp_comun_error('HH422', 'llave_requerida', 'Falta la llave de idempotencia');
@@ -329,9 +318,11 @@ BEGIN
         PERFORM interno.sp_comun_error('HH422', 'monto_invalido', 'El monto debe ser mayor que cero');
     END IF;
 
-    PERFORM pg_advisory_xact_lock(hashtextextended('pago:' || p_llave_idempotencia::text, 0));
     SELECT p.* INTO v_pago FROM pago p WHERE p.llave_idempotencia = p_llave_idempotencia;
     IF FOUND THEN
+        IF v_pago.tipo <> 'reembolso' OR v_pago.id_pago_origen IS DISTINCT FROM p_id_pago_origen THEN
+            PERFORM interno.sp_comun_error('HH409', 'llave_reutilizada', 'La llave de idempotencia ya se usó en otro pago');
+        END IF;
         RETURN QUERY SELECT v_pago.id_pago, v_pago.monto,
             (SELECT COALESCE(sum(p.monto), 0)::numeric(10,2) FROM pago p
               WHERE p.id_pago_origen = v_pago.id_pago_origen AND p.estado = 'aprobado'), TRUE;
