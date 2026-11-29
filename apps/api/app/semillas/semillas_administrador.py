@@ -1,0 +1,49 @@
+import asyncio
+import getpass
+import sys
+
+from pydantic import TypeAdapter, ValidationError
+
+from ..config.base_de_datos import abrir_conexion, cerrar_conexion
+from ..config.entorno import obtener_configuracion
+from ..modulos.autenticacion.repositorios.autenticacion_repositorio import crear_administrador_semilla
+from ..shared.errores.error_aplicacion import ErrorAplicacion
+from ..shared.esquemas.comunes import Correo
+from ..shared.utilidades.contrasena import hashear_contrasena
+
+MINIMO_CARACTERES = 12
+
+
+def _pedir_contrasena() -> str:
+    contrasena = getpass.getpass(f"Contraseña del administrador (mínimo {MINIMO_CARACTERES} caracteres): ")
+    if len(contrasena) < MINIMO_CARACTERES:
+        sys.exit(f"La contraseña debe tener al menos {MINIMO_CARACTERES} caracteres")
+    if contrasena != getpass.getpass("Repita la contraseña: "):
+        sys.exit("Las contraseñas no coinciden")
+    return contrasena
+
+
+async def crear_administrador(correo: str, contrasena: str) -> None:
+    conf = obtener_configuracion()
+    await abrir_conexion(conf.dsn, 1, 1)
+    try:
+        id_usuario = await crear_administrador_semilla(correo, await hashear_contrasena(contrasena))
+        print(f"Administrador listo: {correo} (id_usuario {id_usuario})")
+    except ErrorAplicacion as e:
+        sys.exit(f"No se pudo crear el administrador: {e.mensaje}")
+    finally:
+        await cerrar_conexion()
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    try:
+        correo = TypeAdapter(Correo).validate_python(sys.argv[1])
+    except ValidationError:
+        sys.exit("El correo no es válido")
+    asyncio.run(crear_administrador(correo, _pedir_contrasena()))
+
+
+if __name__ == "__main__":
+    main()
