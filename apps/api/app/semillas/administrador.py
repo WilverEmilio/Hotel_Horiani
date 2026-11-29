@@ -1,3 +1,11 @@
+"""Crea el primer administrador en una base SIN datos de prueba (producción).
+
+Uso, desde apps/api:
+    uv run python -m app.semillas.administrador admin@correo-del-hotel.com
+
+La contraseña se pide en la consola (no se ve al escribir) y se guarda solo como hash Argon2id.
+Si el administrador ya existe, no se modifica: el script solo muestra su id.
+"""
 import asyncio
 import getpass
 import sys

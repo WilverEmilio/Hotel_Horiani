@@ -56,5 +56,5 @@ async def validar_enlace_contrasena(token_hash: str) -> dict | None:
 async def usar_enlace_contrasena(token_hash: str, contrasena_hash: str) -> int:
     return await ejecutar.valor("sp_seguridad_usar_enlace_contrasena", token_hash, contrasena_hash)
 
-async def crear_adiministrador_semilla(correo: str, contrasena_hash: str) -> int:
+async def crear_administrador_semilla(correo: str, contrasena_hash: str) -> int:
     return await ejecutar.valor("sp_seguridad_crear_administrador_semilla", correo, contrasena_hash)

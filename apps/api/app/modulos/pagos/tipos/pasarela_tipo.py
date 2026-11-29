@@ -26,13 +26,12 @@ class Pasarela(Protocol):
         id_reservacion: int,
         monto: Decimal
     ) -> Cobro:
-        '''Prerata el cobro y devuelve la URL a la uqe se envia al cliente'''
-        ...
+        '''Prepara el cobro y devuelve la URL a la que se envía al cliente'''
         
-    def verifivar_aviso(
+    def verificar_aviso(
         self,
-        cuepo: bytes,
+        cuerpo: bytes,
         encabezados: dict[str, str]
     ) -> Aviso:
-        '''Verifica la firma del aviso y lo traduce: Lanza ErroAplicacion(400) si no es valida'''
+        '''Verifica la firma del aviso y lo traduce. Lanza ErrorAplicacion(400) si no es válida'''
         ...

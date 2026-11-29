@@ -28,7 +28,7 @@ class Configuracion(BaseSettings):
     origenes_cors: str = "http://localhost:4321,http://localhost:5173"
     
     url_api: str = 'http://localhost:8000'
-    pasarela: Literal['simulada'] = 'simulada'
+    pasarela: Literal['simulada', 'ninguna'] = 'simulada'
     pasarela_secreto_webhook: SecretStr = SecretStr('')
     
     jwt_secreto: SecretStr
@@ -59,6 +59,13 @@ class Configuracion(BaseSettings):
             self.cookie_dominio = None
         if self.entorno == 'produccion' and self.pasarela == 'simulada':
             raise ValueError('La pasarela simulada no se permite en producción')
+        if (self.entorno != 'desarrollo' and self.pasarela != 'ninguna'
+                and not self.pasarela_secreto_webhook.get_secret_value()):
+            raise ValueError('Fuera de desarrollo PASARELA_SECRETO_WEBHOOK es obligatorio')
+        if '*' in self.lista_origenes:
+            raise ValueError("ORIGENES_CORS no puede ser '*': la API usa cookies con credenciales")
+        if self.entorno == 'produccion' and any(not o.startswith('https://') for o in self.lista_origenes):
+            raise ValueError('En producción todos los ORIGENES_CORS deben usar https://')
         return self
     
     @property

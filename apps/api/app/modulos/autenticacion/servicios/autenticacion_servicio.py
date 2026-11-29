@@ -65,7 +65,9 @@ async def iniciar_sesion(datos: InicioSesionEsquema, ip: str | None, agente: str
     if not cred["activo"]:
         raise ErrorAplicacion("La cuenta está desactivada. Comuníquese con el hotel", "cuenta_inactiva", 401)
 
-    await repositorio.registrar_intento_login(cred["id_usuario"], True)  
+    exito = await repositorio.registrar_intento_login(cred["id_usuario"], True)
+    if exito and exito["bloqueado_hasta"]:
+        raise _error_bloqueo(exito["bloqueado_hasta"]) 
     return await _abrir_sesion(cred["id_usuario"], cred["rol"], ip, agente)
 
 

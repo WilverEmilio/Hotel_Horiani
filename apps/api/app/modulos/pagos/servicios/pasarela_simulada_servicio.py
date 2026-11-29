@@ -75,7 +75,11 @@ _PASARELAS = {"simulada": PasarelaSimulada()}
 
 
 def obtener_pasarela(nombre: str | None = None):
-    pasarela = _PASARELAS.get(nombre or obtener_configuracion().pasarela)
-    if pasarela is None:
+    configurada = obtener_configuracion().pasarela
+    if nombre is None and configurada == "ninguna":
+        raise ErrorAplicacion("El pago en línea todavía no está disponible. El anticipo se puede pagar en el hotel",
+                              "pago_en_linea_no_disponible", 409)
+    pasarela = _PASARELAS.get(nombre or configurada)
+    if pasarela is None or pasarela.nombre != configurada:
         raise ErrorAplicacion("La pasarela no existe", "pasarela_no_encontrada", 404)
     return pasarela
