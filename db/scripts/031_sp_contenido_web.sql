@@ -19,7 +19,7 @@ LANGUAGE plpgsql
 IMMUTABLE
 AS $$
 BEGIN
-    IF p_url IS NULL OR NOT (btrim(p_url) ~ '^(https://[^\s]+|/[^\s]*)$') OR length(btrim(p_url)) > 500 THEN
+    IF p_url IS NULL OR NOT (btrim(p_url) ~ '^(https://[^\s]+|/([^/\s][^\s]*)?)$') OR length(btrim(p_url)) > 500 THEN
         PERFORM interno.sp_comun_error('HH422', 'url_invalida',
             'La URL debe empezar con https:// o con / y no tener espacios');
     END IF;

@@ -27,7 +27,7 @@ async def expirar_reservaciones() -> None:
 
 async def sincronizar_mantenimiento() -> None:
     try:
-        log.info("Habitaciones pasadas a mantenimiento hoy: %s", await sincronizar_estados())
+        log.info("Habitaciones actualizadas por mantenimiento: %s", await sincronizar_estados())
     except Exception:
         log.exception("Falló sp_mantenimiento_sincronizar_estados")
 

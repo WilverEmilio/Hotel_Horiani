@@ -278,6 +278,12 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM hotel h WHERE h.id_hotel = p_id_hotel AND h.activo) THEN
         PERFORM interno.sp_comun_error('HH404', 'hotel_no_encontrado', 'Hotel no encontrado');
     END IF;
+    IF p_fecha_salida - p_fecha_entrada > 30 THEN
+        PERFORM interno.sp_comun_error('HH422', 'demasiadas_noches', 'Una reservación puede tener como máximo 30 noches');
+    END IF;
+    IF p_fecha_entrada > interno.sp_comun_hoy() + 365 THEN
+        PERFORM interno.sp_comun_error('HH422', 'fecha_muy_lejana', 'Solo se puede reservar con hasta 365 días de anticipación');
+    END IF;
 
     v_periodo := daterange(p_fecha_entrada, p_fecha_salida, '[)');
 
@@ -425,6 +431,14 @@ BEGIN
      WHERE r.id_cliente = v_id_cliente AND r.llave_idempotencia = p_llave_idempotencia;
     IF FOUND THEN
         RETURN;
+    END IF;
+    IF v_origen IN ('web', 'movil') THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('pendientes:' || v_id_cliente::text, 0));
+        IF (SELECT count(*) FROM reservacion r
+             WHERE r.id_cliente = v_id_cliente AND r.estado = 'pendiente_pago' AND r.expira_en > now()) >= 2 THEN
+            PERFORM interno.sp_comun_error('HH409', 'demasiadas_pendientes',
+                'Ya tiene 2 reservaciones pendientes de pago. Pague o espere a que venzan antes de crear otra');
+        END IF;
     END IF;
 
     PERFORM interno.sp_reservaciones_validar_fechas(p_fecha_entrada, p_fecha_salida);
@@ -811,9 +825,7 @@ BEGIN
     PERFORM interno.sp_reservaciones_cambiar_estado(p_id_reservacion, 'cancelada', p_id_usuario_actor,
         COALESCE(NULLIF(btrim(p_motivo), ''), 'Cancelada por el cliente'));
 
-    SELECT COALESCE(sum(CASE WHEN p.tipo = 'reembolso' THEN -p.monto ELSE p.monto END), 0) INTO v_pagado
-      FROM pago p
-     WHERE p.id_reservacion = p_id_reservacion AND p.estado = 'aprobado';
+    SELECT s.pagado INTO v_pagado FROM interno.sp_pagos_resumen(p_id_reservacion) s;
 
     SELECT hc.* INTO v_config FROM hotel_configuracion hc WHERE hc.id_hotel = v_id_hotel;
     IF v_config.horas_limite_cancelacion IS NOT NULL AND v_config.porcentaje_reembolso IS NOT NULL THEN
@@ -874,6 +886,22 @@ BEGIN
         PERFORM interno.sp_comun_error('HH409', 'habitacion_no_disponible', 'La nueva habitación no está libre en esas fechas');
     END IF;
 
+    IF v_estado = 'en_curso' THEN
+        -- El huésped ya está adentro: se muda. La nueva debe estar lista y la original pasa a limpieza.
+        PERFORM 1 FROM habitacion h WHERE h.id_habitacion = v_rh.id_habitacion FOR UPDATE;
+        IF (SELECT h.estado FROM habitacion h WHERE h.id_habitacion = p_id_habitacion_nueva) <> 'disponible' THEN
+            PERFORM interno.sp_comun_error('HH409', 'habitacion_no_lista',
+                'Para mudar al huésped, la nueva habitación debe estar disponible (limpia y sin mantenimiento)');
+        END IF;
+        UPDATE habitacion h SET estado = 'ocupada' WHERE h.id_habitacion = p_id_habitacion_nueva;
+        UPDATE habitacion h SET estado = 'en_limpieza'
+         WHERE h.id_habitacion = v_rh.id_habitacion AND h.estado = 'ocupada';
+        INSERT INTO tarea_limpieza (id_habitacion, id_reservacion, creado_por)
+        SELECT v_rh.id_habitacion, v_rh.id_reservacion, p_id_usuario_actor
+         WHERE NOT EXISTS (SELECT 1 FROM tarea_limpieza t
+                            WHERE t.id_habitacion = v_rh.id_habitacion AND t.estado <> 'completada');
+    END IF;
+    
     UPDATE reservacion_habitacion rh SET id_habitacion = p_id_habitacion_nueva
      WHERE rh.id_reservacion_habitacion = p_id_reservacion_habitacion;
 

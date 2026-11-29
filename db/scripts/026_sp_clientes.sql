@@ -176,6 +176,13 @@ BEGIN
         PERFORM interno.sp_comun_error('HH404', 'cliente_no_encontrado', 'Cliente no encontrado');
     END IF;
 
+    IF (v_anterior ->> 'tipo_documento' IS DISTINCT FROM lower(btrim(p_tipo_documento))
+        OR v_anterior ->> 'numero_documento' IS DISTINCT FROM btrim(p_numero_documento))
+       AND NOT interno.sp_comun_tiene_permiso(v_actor, 'CLIENTES_ADMINISTRAR') THEN
+        PERFORM interno.sp_comun_error('HH403', 'sin_permiso',
+            'Solo el oficinista o el administrador pueden cambiar el documento de un cliente');
+    END IF;
+
     UPDATE cliente c
        SET nombres = btrim(p_nombres), apellidos = btrim(p_apellidos), telefono = btrim(p_telefono),
            tipo_documento = lower(btrim(p_tipo_documento)), numero_documento = btrim(p_numero_documento),
@@ -246,7 +253,7 @@ DECLARE
     v_id_usuario  BIGINT;
 BEGIN
     v_actor := interno.sp_comun_obtener_actor(p_id_usuario_actor);
-    PERFORM interno.sp_comun_exigir_permiso(v_actor, 'CLIENTES_GESTIONAR');
+    PERFORM interno.sp_comun_exigir_permiso(v_actor, 'CLIENTES_ADMINISTRAR');
     IF p_activo IS NULL THEN
         PERFORM interno.sp_comun_error('HH422', 'campo_requerido', 'Indique si el cliente queda activo o no');
     END IF;

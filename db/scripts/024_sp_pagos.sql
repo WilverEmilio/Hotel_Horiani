@@ -215,6 +215,13 @@ BEGIN
     v_actor := interno.sp_comun_obtener_actor(p_id_usuario_actor);
     PERFORM interno.sp_comun_exigir_permiso(v_actor, 'PAGOS_REGISTRAR');
     SELECT r.id_hotel INTO v_id_hotel FROM reservacion r WHERE r.id_reservacion = p_id_reservacion;
+    IF FOUND THEN
+        IF v_pago.id_reservacion <> p_id_reservacion OR v_pago.tipo <> p_tipo THEN
+            PERFORM interno.sp_comun_error('HH409', 'llave_reutilizada', 'La llave de idempotencia ya se usó en otro pago');
+        END IF;
+        
+    RETURN QUERY SELECT v_pago.id_pago, v_pago.monto, s.pagado, s.saldo, TRUE
+
     IF NOT FOUND THEN
         PERFORM interno.sp_comun_error('HH404', 'reservacion_no_encontrada', 'Reservación no encontrada');
     END IF;
@@ -308,6 +315,13 @@ BEGIN
     v_actor := interno.sp_comun_obtener_actor(p_id_usuario_actor);
     PERFORM interno.sp_comun_exigir_permiso(v_actor, 'PAGOS_REEMBOLSAR');
     PERFORM interno.sp_comun_exigir_texto(p_motivo, 'motivo');
+
+    IF FOUND THEN
+        IF v_pago.tipo <> 'reembolso' OR v_pago.id_pago_origen IS DISTINCT FROM p_id_pago_origen THEN
+            PERFORM interno.sp_comun_error('HH409', 'llave_reutilizada', 'La llave de idempotencia ya se usó en otro pago');
+        END IF;
+        RETURN QUERY SELECT v_pago.id_pago, v_pago.monto,
+        
     IF p_llave_idempotencia IS NULL THEN
         PERFORM interno.sp_comun_error('HH422', 'llave_requerida', 'Falta la llave de idempotencia');
     END IF;

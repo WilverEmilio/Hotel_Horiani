@@ -554,15 +554,28 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_total INTEGER;
+    v_hoy       DATE := interno.sp_comun_hoy();
+    v_entran    INTEGER;
+    v_salen     INTEGER;
 BEGIN
     UPDATE habitacion h SET estado = 'en_mantenimiento'
      WHERE h.estado = 'disponible' AND h.activo
        AND EXISTS (SELECT 1 FROM bloqueo_habitacion b
                     WHERE b.id_habitacion = h.id_habitacion AND b.activo
-                      AND b.periodo @> interno.sp_comun_hoy());
-    GET DIAGNOSTICS v_total = ROW_COUNT;
-    RETURN v_total;
+                      AND b.periodo @> v_hoy);
+    GET DIAGNOSTICS v_entran = ROW_COUNT;
+
+    UPDATE habitacion h SET estado = 'disponible'
+     WHERE h.estado = 'en_mantenimiento' AND h.activo
+       AND EXISTS (SELECT 1 FROM bloqueo_habitacion b
+                    WHERE b.id_habitacion = h.id_habitacion AND b.activo
+                      AND upper(b.periodo) <= v_hoy AND upper(b.periodo) > v_hoy - 7)
+       AND NOT EXISTS (SELECT 1 FROM bloqueo_habitacion b
+                        WHERE b.id_habitacion = h.id_habitacion AND b.activo
+                          AND b.periodo @> v_hoy);
+    GET DIAGNOSTICS v_salen = ROW_COUNT;
+
+    RETURN v_entran + v_salen;
 END;
 $$;
 
