@@ -6,37 +6,40 @@ from ....shared.esquemas.comunes import (
     ConsultaPaginada,
     Correo,
     Direccion,
+    Documento,
     EsquemaBase,
-    Texto,
+    Nombre,
+    Pais,
+    Telefono,
 )
 
 TipoDocumento = Literal["dpi", "pasaporte"]
 
 
 class RegistrarClienteEsquema(EsquemaBase):
-    nombres: Texto
-    apellidos: Texto
-    telefono: Texto
+    nombres: Nombre
+    apellidos: Nombre
+    telefono: Telefono
     tipo_documento: TipoDocumento
-    numero_documento: Texto
+    numero_documento: Documento
     pais: str = "Guatemala"
     correo: Correo | None = Field(None, description="Si se envía, se crea su cuenta sin contraseña")
 
 
 class ActualizarClienteEsquema(EsquemaBase):
-    nombres: Texto
-    apellidos: Texto
-    telefono: Texto
+    nombres: Nombre
+    apellidos: Nombre
+    telefono: Telefono
     tipo_documento: TipoDocumento
-    numero_documento: Texto
+    numero_documento: Documento
     pais: str = "Guatemala"
 
 
 class MiPerfilEsquema(EsquemaBase):
-    nombres: Texto
-    apellidos: Texto
-    telefono: Texto
-    pais: str = "Guatemala"
+    nombres: Nombre
+    apellidos: Nombre
+    telefono: Telefono
+    pais: Pais = "Guatemala"
 
 
 class CuentaEsquema(EsquemaBase):

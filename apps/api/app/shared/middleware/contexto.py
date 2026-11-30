@@ -1,10 +1,16 @@
 from fastapi import Request
+from fastapi.responses import JSONResponse
 
 from ...config.entorno import obtener_configuracion
 from ..base_de_datos.ejecutar_procedimiento import ip_actual
 
+TAMANO_MAXIMO = 1_048_576
 
 async def contexto_peticion(request: Request, call_next):
+    largo = request.headers.get("content-length", "")
+    if largo.isdigit() and int(largo) > TAMANO_MAXIMO:
+        return JSONResponse(status_code=413, content={"codigo": "solicitud_muy_grande",
+                                                      "mensaje": "La solicitud es demasiado grande"})
     token = ip_actual.set(request.client.host if request.client else None)
     try:
         respuesta = await call_next(request)

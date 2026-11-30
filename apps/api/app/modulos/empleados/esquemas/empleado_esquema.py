@@ -9,20 +9,21 @@ from ....shared.esquemas.comunes import (
     Correo,
     Direccion,
     EsquemaBase,
-    Texto,
+    Nombre,
+    Telefono
 )
 
 RolPersonal = Literal["administrador", "operador", "oficinista", "limpieza", "lavanderia"]
 
 
 class CrearEmpleadoEsquema(EsquemaBase):
-    nombres: Texto
-    apellidos: Texto
+    nombres: Nombre
+    apellidos: Nombre
     dpi: str = Field(pattern=r"^[0-9]{13}$", description="13 dígitos, sin espacios ni guiones")
     telefono: str | None = None
-    puesto: Texto
+    puesto: Telefono
     fecha_ingreso: date
-    ids_hotel: list[int] = Field(min_length=1)
+    ids_hotel: list[int] = Field(min_length=1, max_length=10)
     correo: Correo | None = Field(None, description="Si se envía, se crea su usuario con el rol indicado")
     rol: RolPersonal | None = None
     contrasena: Contrasena | None = Field(None, description="Contraseña temporal; obligatoria si se crea el usuario")
@@ -35,14 +36,14 @@ class CrearEmpleadoEsquema(EsquemaBase):
 
 
 class ActualizarEmpleadoEsquema(EsquemaBase):
-    nombres: Texto
-    apellidos: Texto
+    nombres: Nombre
+    apellidos: Nombre
     telefono: str | None = None
-    puesto: Texto
+    puesto: Nombre
 
 
 class HotelesEmpleadoEsquema(EsquemaBase):
-    ids_hotel: list[int] = Field(min_length=1)
+    ids_hotel: list[int] = Field(min_length=1, max_length=10)
 
 
 class UsuarioEmpleadoEsquema(EsquemaBase):

@@ -2,13 +2,16 @@ from fastapi import APIRouter
 
 from ..controladores import estancia_controlador as estancia
 from ..controladores import reservaciones_controlador as c
+from ....shared.middleware.limite_peticiones import limite_por_ip
 
 rutas_disponibilidad_publico = APIRouter(prefix="/publico/hoteles/{id_hotel}", tags=["Público"])
 p = rutas_disponibilidad_publico
 p.add_api_route("/disponibilidad", c.consultar_disponibilidad, methods=["GET"],
+                dependencies=[limite_por_ip("disponibilidad", 60, 60)],
                 summary="Disponibilidad y precio por tipo para unas fechas")
 p.add_api_route("/tipos-habitacion/{id_tipo_habitacion}/habitaciones-libres", c.listar_habitaciones_libres,
-                methods=["GET"], summary="Números de habitación libres de un tipo")
+                methods=["GET"], dependencies=[limite_por_ip("disponibilidad", 60, 60)],
+                summary="Números de habitación libres de un tipo")
 
 rutas_reservaciones = APIRouter(prefix="/reservaciones", tags=["Reservaciones"])
 r = rutas_reservaciones

@@ -318,6 +318,9 @@ BEGIN
         PERFORM interno.sp_comun_error('HH422', 'monto_invalido', 'El monto debe ser mayor que cero');
     END IF;
 
+    PERFORM pg_advisory_xact_lock(hashtextextended('pago:' || p_llave_idempotencia::text, 0));
+    SELECT p.* INTO v_pago FROM pago p WHERE p.llave_idempotencia = p_llave_idempotencia;
+
     SELECT p.* INTO v_pago FROM pago p WHERE p.llave_idempotencia = p_llave_idempotencia;
     IF FOUND THEN
         IF v_pago.tipo <> 'reembolso' OR v_pago.id_pago_origen IS DISTINCT FROM p_id_pago_origen THEN

@@ -30,14 +30,18 @@ class CambiarEstadoEsquema(EsquemaBase):
     activo: bool
 
 class OrdenIdsEsquema(EsquemaBase):
-    ids: list[int] = Field(min_length=1, description="Ids en el orden deseado")
-
+    ids: list[int] = Field(min_length=1, max_length=100, description="Ids en el orden deseado")
 
 Direccion = Literal["asc", "desc"]
 
 Correo = Annotated[str, StringConstraints(strip_whitespace=True, max_length=254,
                                           pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
-Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+Nombre = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Telefono = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20,
+                                            pattern=r"^[0-9+()\-\s]{7,20}$")]
+Documento = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+Pais = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 TextoCorto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 TextoOpcional = Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=300)]
 Contrasena = Annotated[str, Field(min_length=8, max_length=128, description="Entre 8 y 128 caracteres")]

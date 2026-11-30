@@ -17,6 +17,7 @@ from ..esquemas.autenticacion_esquema import (
 )
 from ..repositorios import autenticacion_repositorio as repositorio
 from ..tipos.autenticacion_tipo import SesionEmitida
+from ....shared.middleware.limite_peticiones import verificar_limite
 
 _CREDENCIALES_INVALIDAS = ("Correo o contraseña incorrectos", "credenciales_invalidas", 401)
 _ENLACE_INVALIDO = ('El enlace no es válido o ya venció. Solicite uno nuevo',
@@ -48,6 +49,7 @@ async def registrar_cliente(datos: RegistroClienteEsquema, ip: str | None, agent
 
 
 async def iniciar_sesion(datos: InicioSesionEsquema, ip: str | None, agente: str | None) -> SesionEmitida:
+    await verificar_limite(f"login-correo:{datos.correo.lower()}", 5, 60)
     cred = await repositorio.obtener_credenciales(datos.correo)
 
     if cred and cred["bloqueado_hasta"] and cred["bloqueado_hasta"] > datetime.now(UTC):
@@ -100,6 +102,7 @@ async def cerrar_todas_sesiones(id_usuario: int) -> None:
 
 
 async def cambiar_contrasena(id_usuario: int, datos: CambioContrasenaEsquema) -> None:
+    await verificar_limite(f"contrasena:{id_usuario}", 5, 900)
     perfil = await obtener_perfil(id_usuario)
     cred = await repositorio.obtener_credenciales(perfil["correo"])
     if not await verificar_contrasena(cred["contrasena_hash"] if cred else None, datos.contrasena_actual):
