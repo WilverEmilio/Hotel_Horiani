@@ -10,7 +10,7 @@ La API **no tiene lógica de datos propia ni ORM**: valida lo que llega, identif
 | Prefijo de las rutas | `/api/v1` |
 | Documentación interactiva | <http://localhost:8000/docs> (solo fuera de producción) |
 | Rutas | 132 en 15 módulos |
-| Pruebas automáticas | 41, en `apps/api/tests` ([sección 16](#16-pruebas-automáticas)) |
+| Pruebas automáticas | 62, en `apps/api/tests` ([sección 16](#16-pruebas-automáticas)) |
 | Instalación | [README raíz, sección 7](../../README.md#7-instalación-paso-a-paso) |
 
 ---
@@ -56,6 +56,7 @@ Todos se ejecutan **desde `apps/api`**, con la base de datos encendida (`docker 
 | Parar en la primera prueba que falle | `uv run pytest -x` |
 | Agregar una librería | `uv add nombre-libreria` (o `uv add --dev nombre` si solo es para desarrollo) |
 | Crear el administrador de producción | `uv run python -m app.semillas.administrador correo@dominio.com` |
+| Poner las contraseñas de prueba a mano | `uv run python -m app.semillas.usuarios_prueba` |
 
 > `uv run` usa el entorno virtual `apps/api/.venv` sin tener que activarlo. No use `pip install`: uv lleva las versiones exactas en `uv.lock`.
 
@@ -117,6 +118,7 @@ apps/api/
     ├── job/
     │   └── tareas_programadas.py
     └── semillas/
+        ├── conexion_ops.py     # conexión con el usuario de aprovisionamiento (OPS_DB_USER)
         ├── usuarios_prueba.py  # contraseña de los usuarios de prueba (solo desarrollo)
         └── administrador.py    # crea el primer administrador (producción)
 ```
@@ -191,13 +193,15 @@ sequenceDiagram
 | `errores/catalogo_errores.py` | Traduce los errores de PostgreSQL a HTTP (sección 7) |
 | `esquemas/comunes.py` | `EsquemaBase` (camelCase, rechaza campos desconocidos), `EsquemaConsulta` y `ConsultaPaginada` para query strings, y tipos reutilizables: `Correo`, `Texto`, `TextoCorto`, `TextoOpcional`, `Contrasena`, `Nombre`, `Telefono`, `Documento`, `Pais`, `Monto`, `MontoCero`, `Cantidad`, `CantidadCero`, `Porcentaje`, `Direccion`; y esquemas como `CambiarEstadoEsquema`, `OrdenIdsEsquema`, `MotivoEsquema`, `ObservacionEsquema` |
 | `middleware/autenticacion.py` | `ActorDep`: lee el `Authorization: Bearer` y entrega `Actor(id_usuario, rol)`. Sin token o con token vencido → 401 `no_autenticado` |
-| `middleware/contexto.py` | Rechaza cuerpos de más de 1 MiB (413), guarda la IP de cada petición (para la bitácora) y agrega los encabezados de seguridad (sección 17) |
-| `middleware/limite_peticiones.py` | Límite de peticiones en memoria (ventana deslizante). `limite_por_ip(nombre, maximo, segundos)` se pone como dependencia de una ruta; `verificar_limite(clave, …)` se llama desde un servicio (por ejemplo, por correo). Al pasarse: 429 con `Retry-After` |
+| `middleware/contexto.py` | Guarda la IP de cada petición (para la bitácora) y agrega los encabezados de seguridad (sección 17) |
+| `middleware/limite_cuerpo.py` | `LimiteCuerpo`: middleware ASGI que cuenta los bytes del cuerpo a medida que llegan y corta en 1 MiB con 413, venga o no con `Content-Length` (también *chunked*) |
+| `middleware/limite_peticiones.py` | Límite de peticiones. El contador vive en PostgreSQL (`sp_seguridad_registrar_peticion`), así que vale igual con una o varias copias de la API. `limite_por_ip(nombre, maximo, segundos)` se pone como dependencia de una ruta; `verificar_limite(clave, …)` se llama desde un servicio (por ejemplo, por correo). Al pasarse: 429 con `Retry-After` |
 | `middleware/manejo_errores.py` | Convierte cualquier error en `{codigo, mensaje, detalles}` |
 | `utilidades/mapeo.py` | `a_camel()` y `a_snake()`: convierten las claves de los diccionarios |
 | `utilidades/respuesta.py` | `respuesta(mensaje, datos, conservar)` y `paginar(filas, pagina, tamano)` |
 | `utilidades/contrasena.py` | `hashear_contrasena()` y `verificar_contrasena()` con Argon2id, en un hilo aparte para no bloquear la API, y máximo 4 cálculos a la vez |
 | `utilidades/tokens.py` | Crear y leer access tokens JWT, generar refresh tokens y su hash SHA-256 |
+| `utilidades/ip.py` | `obtener_ip(request)`: la IP real del visitante. Con `PROXIES_CONFIABLES=N` la toma de `X-Forwarded-For` contando N desde el final (lo que agregaron nuestros proxies); con `0` usa la conexión directa. Si no es una IP válida, la descarta. La usan el límite de peticiones, la bitácora y los refresh tokens |
 | `utilidades/encabezado.py` | `ClienteDep` (`X-Cliente: web/movil`) y `LlaveDep` (`Idempotency-Key`) |
 
 ---
@@ -287,6 +291,7 @@ Cuando los datos no tienen la forma correcta, la API responde **antes de llegar 
 |---|---|---|
 | Stored procedure con SQLSTATE `HH401`, `HH403`, `HH404`, `HH409`, `HH422`, `HH423` | El número después de `HH` | El que manda el SP en `DETAIL` (por ejemplo `habitacion_no_disponible`, `sin_permiso`). Si parece el nombre de una restricción (`ck_`, `uq_`, `ex_`, `fk_`, `pk_`), sale `dato_invalido` |
 | Restricción `CHECK` (23514) | 422 | `dato_invalido` (el nombre de la restricción solo queda en el log) |
+| Operación prohibida por un trigger (23001), por ejemplo borrar un pago | 409 | `operacion_no_permitida`, con un mensaje genérico (el mensaje del trigger, que nombra tablas, solo queda en el log) |
 | Duplicado (23505) | 409 | `registro_duplicado` |
 | Fechas que se cruzan (23P01) | 409 | `conflicto_de_fechas` |
 | Interbloqueo o serialización (40P01, 40001), después de reintentar una vez | 409 | `reintentar` |
@@ -304,7 +309,7 @@ Cuando los datos no tienen la forma correcta, la API responde **antes de llegar 
 | Cuenta bloqueada por intentos fallidos (solo con la contraseña correcta) | 423 | `cuenta_bloqueada` |
 | Registro con un correo que ya tiene cuenta de recepción | 409 | `registro_no_disponible` |
 | Demasiadas peticiones | 429 | `demasiadas_solicitudes` (con encabezado `Retry-After`) |
-| Cuerpo de más de 1 MiB | 413 | `solicitud_muy_grande` |
+| Cuerpo de más de 1 MiB (con o sin `Content-Length`) | 413 | `solicitud_muy_grande` |
 | Anticipo en línea con `PASARELA=ninguna` | 409 | `pago_en_linea_no_disponible` |
 | Ruta que no existe | 404 | `no_encontrado` |
 | Método no permitido | 405 | `metodo_no_permitido` |
@@ -317,6 +322,7 @@ Cuando los datos no tienen la forma correcta, la API responde **antes de llegar 
 | `fecha_muy_lejana` | 422 | Entrada a más de 365 días de hoy |
 | `demasiadas_pendientes` | 409 | El cliente ya tiene 2 reservaciones en línea sin pagar |
 | `llave_reutilizada` | 409 | La misma `Idempotency-Key` se usó para otro pago (otra reservación, otro monto u otra persona) |
+| `habitacion_con_reservaciones` | 409 | `PUT /habitaciones/{id}` cambia el tipo de una habitación con reservaciones vigentes (primero hay que reasignarlas) |
 
 ---
 
@@ -326,7 +332,7 @@ Cuando los datos no tienen la forma correcta, la API responde **antes de llegar 
 
 | Token | Duración | Dónde viaja | Qué es |
 |---|---|---|---|
-| **Access token** | 15 minutos | Encabezado `Authorization: Bearer <token>` | JWT firmado (HS256) con `sub` (id_usuario), `rol`, `iss`, `iat`, `exp` |
+| **Access token** | 15 minutos | Encabezado `Authorization: Bearer <token>` | JWT firmado (HS256) con `sub` (id_usuario), `rol`, `iss`, `aud` (`horiani`), `iat`, `exp` y `typ`. Todos son obligatorios: si falta uno, 401 |
 | **Refresh token** | 7 días | Web: cookie `HttpOnly` con ruta `/api/v1/auth`. Móvil: en el cuerpo de la respuesta | Texto aleatorio. La base solo guarda su hash SHA-256 |
 
 ### Flujo
@@ -611,7 +617,9 @@ Están en `app/job/tareas_programadas.py`, con APScheduler. Se inician en el cic
 
 - Si una tarea falla, se escribe el error en el log y el reloj sigue funcionando.
 - `coalesce=True` y `max_instances=1`: nunca corren dos a la vez ni se acumulan ejecuciones atrasadas.
-- `TAREAS_ACTIVAS=false` las desactiva. Sirve si hay varias copias de la API: solo una debe ejecutarlas.
+- **Varias copias de la API:** cada stored procedure de las tareas de las 00:05 y las 03:00 toma un candado (`pg_try_advisory_xact_lock`). La copia que llega primero la ejecuta; las demás ven el candado ocupado y salen sin hacer nada. `expirar_reservaciones` ya usa `SKIP LOCKED`, así que tampoco se pisa.
+- `TAREAS_ACTIVAS=false` las desactiva en esa copia.
+- `sincronizar_mantenimiento` libera cualquier habitación cuyo bloqueo ya terminó, sin importar cuánto tiempo estuvo apagado el servidor.
 - La disponibilidad **no depende** de estas tareas: la base ya ignora las reservaciones vencidas y evalúa los bloqueos por fecha. Las tareas solo mantienen al día los estados que ve el panel.
 
 ---
@@ -730,12 +738,20 @@ rutas_proveedores.add_api_route("", c.listar, methods=["GET"], summary="Listado 
 
 | Archivo | Cuándo corre | Qué hace |
 |---|---|---|
-| `semillas/usuarios_prueba.py` | Al arrancar la API, **solo** si `ENTORNO` es `desarrollo` o `pruebas` **y** `CARGAR_DATOS_PRUEBA=true` | Pone la contraseña `CONTRASENA_DATOS_PRUEBA` a los 90 usuarios de prueba que no tienen contraseña. Nunca reemplaza una existente |
+Las semillas **no usan el usuario de la API**: se conectan con `OPS_DB_USER` / `OPS_DB_PASSWORD` (rol `horiani_ops`), el único que puede ejecutar los 2 stored procedures de aprovisionamiento (auditoría H-04). Si alguien obtuviera las credenciales de la API, no podría crear administradores ni poner contraseñas. Por eso `OPS_DB_*` **nunca** va en el servidor de la API; si aparece fuera de desarrollo, la API lo avisa en el log al arrancar.
+
+| Archivo | Cuándo corre | Qué hace |
+|---|---|---|
+| `semillas/conexion_ops.py` | — | Abre la conexión con el usuario de aprovisionamiento y llama a `sp_seguridad_crear_administrador_semilla` y `sp_seguridad_establecer_contrasena_inicial` |
+| `semillas/usuarios_prueba.py` | Al arrancar la API **solo** si `ENTORNO` es `desarrollo` o `pruebas`, `CARGAR_DATOS_PRUEBA=true` y hay `OPS_DB_USER`; o a mano | Pone la contraseña `CONTRASENA_DATOS_PRUEBA` a los 90 usuarios de prueba que no tienen contraseña. Nunca reemplaza una existente |
 | `semillas/administrador.py` | A mano, una vez, en producción | Crea el primer administrador |
 
 ```
+uv run python -m app.semillas.usuarios_prueba                            # p. ej. para una base en la nube
 uv run python -m app.semillas.administrador admin@dominio-del-hotel.com
 ```
+
+Para usarlos contra una base en la nube (Supabase, por ejemplo), corra el comando **desde su computadora** con un `.env` cuyos `DB_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` y `OPS_DB_*` apunten a esa base.
 
 - Pide la contraseña dos veces **sin mostrarla en pantalla** (mínimo 12 caracteres).
 - Si el administrador ya existe, no cambia nada y solo muestra su id.
@@ -755,7 +771,8 @@ uv run python -m app.semillas.administrador admin@dominio-del-hotel.com
 | **camelCase hacia afuera, snake_case adentro** | Cada lado usa la convención de su lenguaje |
 | **Argon2id en un hilo aparte** | Es el algoritmo recomendado para contraseñas. Es lento a propósito, así que se calcula fuera del hilo principal para no frenar a los demás usuarios |
 | **Refresh token en cookie HttpOnly (web) o en el cuerpo (móvil)** | En la web, JavaScript no puede leer la cookie (protege contra XSS). La app móvil no tiene cookies y lo guarda en SecureStore. Sale por el mismo canal por el que llegó |
-| **Límite de peticiones en memoria** | Hay una sola copia de la API; no hace falta Redis. Si hubiera varias, el límite se pone en el proxy |
+| **Límite de peticiones en PostgreSQL** | En la nube puede haber varias copias de la API, y un contador en memoria valdría por copia y se reiniciaría en cada despliegue. Con una tabla `UNLOGGED` y un SP no hace falta Redis. Solo agrega una consulta en las rutas que tienen límite |
+| **Usuario de aprovisionamiento aparte** | La API nunca puede crear administradores ni poner contraseñas, aunque se filtren sus credenciales |
 | **Rutas en español con `/api/v1`** | Mismo idioma que el dominio. El `v1` permite cambiar la API en el futuro sin romper la app móvil instalada |
 | **Pasarela detrás de un contrato (`Protocol`)** | Mientras el cliente decide entre BAC y VisaNet se trabaja con la simulada. Cambiarla no toca rutas ni la base |
 | **APScheduler dentro de la API** | La imagen de PostgreSQL no trae `pg_cron`, y así no hace falta otro servicio |
@@ -770,7 +787,7 @@ Son pruebas de integración: llaman a la API de verdad (con `TestClient`, sin le
 
 **Antes de correrlas:**
 1. La base encendida: `docker compose up -d` en la raíz.
-2. En el `.env`: `CARGAR_DATOS_PRUEBA=true` y `CONTRASENA_DATOS_PRUEBA` con un valor (las pruebas inician sesión con ella).
+2. En el `.env`: `CARGAR_DATOS_PRUEBA=true`, `CONTRASENA_DATOS_PRUEBA` con un valor (las pruebas inician sesión con ella) y `OPS_DB_USER` / `OPS_DB_PASSWORD` (para que la API les ponga esa contraseña al arrancar).
 3. No hace falta tener la API arrancada.
 
 ```
@@ -779,16 +796,18 @@ uv run pytest
 
 | Archivo | Qué revisa |
 |---|---|
-| `conftest.py` | Prepara el cliente HTTP, inicia sesión con los usuarios de prueba y reinicia el límite de peticiones antes y después de cada prueba |
+| `conftest.py` | Prepara el cliente HTTP, inicia sesión con los usuarios de prueba y vacía el contador de peticiones antes de cada prueba (con `POSTGRES_USER` / `POSTGRES_PASSWORD` del `.env`, porque el usuario de la API no puede tocar tablas) |
 | `test_autenticacion.py` (7) | 401 sin token o con token inventado, inicio de sesión, mismo mensaje para contraseña incorrecta y correo inexistente, límite por IP, rotación y reutilización del refresh token, la cookie nunca sale en el cuerpo |
 | `test_permisos.py` (17) | Cada rol recibe 403 en lo que no le toca y 200 en lo que sí |
 | `test_recursos_ajenos.py` (5) | Un cliente no ve ni toca reservaciones ni datos de otro; recepción de otro hotel no ve la reservación |
 | `test_reservaciones.py` (7) | Máximo 30 noches y 365 días, `Idempotency-Key`, máximo 2 pendientes, pago con la pasarela simulada, aviso sin firma rechazado, ciclo completo en recepción |
-| `test_estructura_bd.py` (5) | Todos los SP públicos validan permisos, la API no toca tablas ni el esquema `interno`, ninguna rutina interna es `SECURITY DEFINER`, nada es del superusuario |
+| `test_estructura_bd.py` (8) | Todos los SP públicos validan permisos, la API no toca tablas ni el esquema `interno`, ninguna rutina interna es `SECURITY DEFINER`, nada es del superusuario, la API no puede aprovisionar, `horiani_ops` solo puede aprovisionar y ningún rol ajeno (PUBLIC, o `anon` en Supabase) tiene permisos |
+| `test_borde.py` (9) | IP real con y sin proxy, IP inválida descartada, límite separado por visitante detrás del proxy, contador compartido en la base, cuerpos de 2 MB con y sin `Content-Length` (413), webhook grande (413), cuerpo normal en trozos |
+| `test_reglas.py` (9) | Tokens sin `rol`, `aud` o `iat` → 401; no se cambia el tipo de una habitación con reservaciones; la tarea de mantenimiento libera bloqueos viejos; una tarea ocupada por otra copia no se repite |
 
 **Las pruebas crean datos** (reservaciones en fechas al azar, que luego cancelan) en la base de desarrollo. No las corra contra producción.
 
-Si falla una, pytest muestra cuál, en qué línea y qué respondió la API. Lo más común: la base apagada (`PoolTimeout`) o `CONTRASENA_DATOS_PRUEBA` distinta a la que tenía la API al arrancar (401 en todas).
+Si falla una, pytest muestra cuál, en qué línea y qué respondió la API. Lo más común: la base apagada (`PoolTimeout`), faltan `OPS_DB_*` en el `.env` o `CONTRASENA_DATOS_PRUEBA` distinta a la que tenía la API al arrancar (401 en todas).
 
 ---
 
@@ -803,12 +822,15 @@ Si falla una, pytest muestra cuál, en qué línea y qué respondió la API. Lo 
 | Disponibilidad de habitaciones (2 rutas públicas) | 60 por minuto por IP | 429 |
 | Validar un cupón | 20 por minuto por IP | 429 |
 | Cálculos de Argon2 al mismo tiempo | 4 (los demás esperan su turno) | — |
-| Tamaño del cuerpo | 1 MiB | 413 |
+| `POST /pagos/avisos/{pasarela}` (webhook) | 60 por minuto por IP | 429 |
+| Tamaño del cuerpo, con o sin `Content-Length` | 1 MiB | 413 |
 | Listas en el cuerpo (habitaciones, ítems…) | Un máximo por esquema | 400 |
 
 **Encabezados que agrega a toda respuesta:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`; `Cache-Control: no-store` en `/auth/*`; y `Strict-Transport-Security` cuando `COOKIE_SEGURA=true`.
 
-**IP real detrás de un proxy:** el límite y la bitácora usan `request.client.host`. Uvicorn lo toma de `X-Forwarded-For` solo si el proxy está en `--forwarded-allow-ips` (por defecto, `127.0.0.1`). Si el proxy está en otra máquina, arranque con `--forwarded-allow-ips="<IP del proxy>"`; nunca `*`, o cualquiera podría inventarse la IP.
+**El contador vive en PostgreSQL** (tabla `limite_peticion`, sin WAL), así que el límite es el mismo con una o con varias copias de la API y no se reinicia al desplegar. La tarea de las 03:00 borra los contadores viejos.
+
+**IP real detrás de un proxy:** el límite, la bitácora y los refresh tokens usan `obtener_ip()` (`shared/utilidades/ip.py`). Con `PROXIES_CONFIABLES=1` toma el **último** valor de `X-Forwarded-For`, que es el que agregó nuestro proxy; lo que el visitante escriba al principio de ese encabezado se ignora. En desarrollo (`0`) usa la conexión directa. Nunca ponga más proxies de los que hay: el visitante podría inventarse su IP.
 
 **Para agregar un límite a una ruta nueva:**
 ```python
@@ -829,5 +851,7 @@ r.add_api_route("/algo", c.algo, methods=["POST"],
 | Enumeración en el registro | `POST /auth/registro` responde distinto si el correo ya existe. Ocultarlo exige verificar el correo, así que espera al servicio de correo. Mitigado con 5 registros por hora por IP |
 | Política de contraseñas | Lista de contraseñas comunes y obligar a cambiar la contraseña temporal de los empleados. Requiere cambios en el frontend |
 | Bloqueo de cuenta como ataque | Alguien puede dejar fuera al dueño de una cuenta 15 minutos. Cambiarlo por retraso progresivo o CAPTCHA cuando exista el frontend |
-| Varias copias de la API | El límite de peticiones y las tareas viven en memoria: con más de una copia, límite en el proxy y `TAREAS_ACTIVAS=true` en una sola |
+| Más pruebas (H-07) | Cupones, reembolsos, webhook (monto, duplicado), inventario, lavandería, limpieza, enlaces de contraseña, concurrencia. Se agregan por módulo junto con la web |
+| Access token tras cerrar sesión (H-10) | Sigue sirviendo hasta 15 minutos. La desactivación del usuario sí es inmediata |
+| Ronda 2 de la auditoría del 1 dic | H-11 (largos de texto por columna), H-13, H-17, H-18, H-19 (renombrar archivos), H-20, H-22, H-25 a H-28, H-30 (id de petición en los logs) |
 | Producción | Servidor, dominio y HTTPS por definir |

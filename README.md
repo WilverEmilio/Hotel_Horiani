@@ -43,8 +43,9 @@ El sistema incluye:
 |---|---|---|
 | Base de datos (tablas, stored procedures, datos de prueba) | `db/scripts` | ✅ Terminada y probada |
 | Levantamiento con Docker | `docker-compose.yml` | ✅ Terminado |
-| API (FastAPI) | `apps/api` | ✅ Terminada: 132 rutas en 15 módulos, tareas programadas, pasarela simulada y 41 pruebas automáticas |
+| API (FastAPI) | `apps/api` | ✅ Terminada: 132 rutas en 15 módulos, tareas programadas, pasarela simulada y 62 pruebas automáticas |
 | Auditoría de seguridad (29 nov 2026) | — | ✅ Corregidos los hallazgos altos y medios; los pendientes están en la [sección 17](#17-pendientes-con-el-cliente) |
+| Auditoría del backend (1 dic 2026), ronda 1 | — | ✅ Corregidos H-01, H-03, H-04, H-05, H-14, H-15, H-16, H-21, H-24 y H-29 (lo necesario para desplegar). El resto, en la [sección 17](#17-pendientes-con-el-cliente) |
 | Página web pública | `apps/web` | 🟡 Páginas informativas hechas (inicio, habitaciones, sobre nosotros); falta conectarla a la API y el flujo de reservación |
 | Panel administrativo | `apps/dashboard` | ⏳ Proyecto creado, sin pantallas |
 | Tipos compartidos | `packages/shared-types` | ⏳ Creado, vacío |
@@ -92,7 +93,7 @@ flowchart LR
     end
     subgraph Servidor
         API["API FastAPI<br/>JWT, validación,<br/>tareas programadas"]
-        DB[("PostgreSQL 16<br/>42 tablas<br/>136 stored procedures")]
+        DB[("PostgreSQL 16<br/>43 tablas<br/>137 stored procedures")]
     end
     PAS["Pasarela de pago<br/>BAC / VisaNet"]
 
@@ -126,7 +127,7 @@ hotel_horiani/
 │   │   │   ├── modulos/       #   un módulo por área (rutas, controladores, servicios, repositorios, esquemas)
 │   │   │   ├── shared/        #   código común: errores, middleware, esquemas y utilidades
 │   │   │   ├── job/           #   tareas programadas
-│   │   │   └── semillas/      #   contraseñas de prueba y administrador de producción
+│   │   │   └── semillas/      #   contraseñas de prueba y administrador (con el usuario OPS)
 │   │   ├── tests/             #   pruebas automáticas (pytest)
 │   │   ├── pyproject.toml     #   dependencias de Python
 │   │   ├── uv.lock            #   versiones exactas (no editar a mano)
@@ -317,19 +318,20 @@ Copy-Item .env.example .env
 cp .env.example .env
 ```
 
-**6.2 Generar tres valores secretos.** Ejecute este comando **tres veces** y copie cada resultado en un bloc de notas:
+**6.2 Generar cuatro valores secretos.** Ejecute este comando **cuatro veces** y copie cada resultado en un bloc de notas:
 ```
 uv run --no-project python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 La primera vez tarda un poco, porque uv descarga Python. Cada ejecución muestra un texto distinto, parecido a `q3Zt8xV0b1kR7mN2pL5sW9yC4hJ6dF0aE8uI2oT1gB3`.
 
-**6.3 Llenar el `.env`.** Ábralo con su editor (en Visual Studio Code: `code .env`) y complete las **cuatro líneas marcadas con OBLIGATORIO**:
+**6.3 Llenar el `.env`.** Ábralo con su editor (en Visual Studio Code: `code .env`) y complete las **cinco líneas marcadas con OBLIGATORIO**:
 
 | Variable | Qué poner |
 |---|---|
 | `POSTGRES_PASSWORD` | El primer valor generado |
 | `API_DB_PASSWORD` | El segundo valor generado |
-| `JWT_SECRETO` | El tercer valor generado (tiene que tener al menos 32 caracteres) |
+| `OPS_DB_PASSWORD` | El tercer valor generado. Es la contraseña del usuario de semillas (`horiani_semillas`), que pone las contraseñas de prueba y crea el administrador |
+| `JWT_SECRETO` | El cuarto valor generado (tiene que tener al menos 32 caracteres) |
 | `CONTRASENA_DATOS_PRUEBA` | Una contraseña que **usted elija** (mínimo 8 caracteres, por ejemplo `Horiani-Pruebas-2026`). Es la que usarán todos los usuarios de prueba para iniciar sesión. Anótela |
 
 El resto ya trae valores que funcionan en desarrollo. Así debe verse el inicio del archivo, con sus propios valores:
@@ -340,6 +342,8 @@ POSTGRES_DB=hotel_horiani
 POSTGRES_PORT=5432
 API_DB_USER=horiani_app
 API_DB_PASSWORD=Hn4pQ8rT2vX6zB0dF3gJ7kM1nP5sV9wY2aC6eG0iK4m
+OPS_DB_USER=horiani_semillas
+OPS_DB_PASSWORD=Zx7cV2bN5mQ9wE3rT6yU1iO4pA8sD0fG2hJ5kL7zX9c
 CARGAR_DATOS_PRUEBA=true
 CONTRASENA_DATOS_PRUEBA=Horiani-Pruebas-2026
 ...
@@ -449,12 +453,14 @@ uv run pytest
 ```
 Deben pasar todas, en unos segundos:
 ```
-tests/test_autenticacion.py .......                                      [ 17%]
-tests/test_estructura_bd.py .....                                        [ 29%]
-tests/test_permisos.py .................                                 [ 70%]
-tests/test_recursos_ajenos.py .....                                      [ 82%]
+tests/test_autenticacion.py .......                                      [ 11%]
+tests/test_borde.py .........                                            [ 25%]
+tests/test_estructura_bd.py ........                                     [ 38%]
+tests/test_permisos.py .................                                 [ 66%]
+tests/test_recursos_ajenos.py .....                                      [ 74%]
+tests/test_reglas.py .........                                           [ 88%]
 tests/test_reservaciones.py .......                                      [100%]
-============================== 41 passed in 3.5s ===============================
+============================== 62 passed in 6.0s ===============================
 ```
 Cada `.` es una prueba que pasó; una `F` es una que falló (abajo aparece cuál y por qué). Si `test_ciclo_completo_en_recepcion` sale con `s` (*skipped*), es porque hoy ya no quedan habitaciones libres en los datos de prueba: no es un error.
 
@@ -509,7 +515,8 @@ Una vez instalado, no hay que repetir la instalación. Estos son los comandos de
 | Correr las pruebas automáticas | `uv run pytest` (o `uv run pytest -v` para ver el nombre de cada una) | `apps/api` |
 | Ver los logs de la base | `docker compose logs -f postgres` (`Ctrl + C` para salir) | Raíz |
 | Abrir una consola SQL | `docker compose exec postgres psql -U horiani -d hotel_horiani` (`\q` para salir) | Raíz |
-| Crear el administrador de producción | `uv run python -m app.semillas.administrador correo@dominio.com` | `apps/api` |
+| Crear el administrador de producción | `uv run python -m app.semillas.administrador correo@dominio.com` (necesita `OPS_DB_USER` / `OPS_DB_PASSWORD`) | `apps/api` |
+| Poner la contraseña a los usuarios de prueba a mano (por ejemplo, en una base en la nube) | `uv run python -m app.semillas.usuarios_prueba` | `apps/api` |
 
 ### Después de descargar cambios (`git pull`)
 
@@ -556,10 +563,12 @@ Todas van en el archivo `.env` de la **raíz** del proyecto. Las leen Docker (ba
 | `POSTGRES_PORT` | No (`5432`) | `5432` | Puerto en su computadora. Cámbielo si ya hay otro PostgreSQL |
 | `API_DB_USER` | Sí | `horiani_app` | Usuario con el que se conecta la API. Solo ejecuta stored procedures. Debe ser distinto de `POSTGRES_USER` |
 | `API_DB_PASSWORD` | Sí | (aleatoria) | Contraseña del usuario de la API |
+| `OPS_DB_USER` | En desarrollo | `horiani_semillas` | Usuario de aprovisionamiento: solo puede crear el primer administrador y poner las contraseñas de prueba. Distinto de `API_DB_USER` y de `POSTGRES_USER`. **Nunca va en el servidor de la API** |
+| `OPS_DB_PASSWORD` | En desarrollo | (aleatoria) | Contraseña del usuario de aprovisionamiento |
 | `CARGAR_DATOS_PRUEBA` | No (`false`) | `true` | `true` carga datos de prueba al crear la base. **`false` en producción** |
 | `CONTRASENA_DATOS_PRUEBA` | Con datos de prueba | (la que usted elija) | Contraseña que la API pone a los usuarios de prueba. Mínimo 8 caracteres. No viene en `.env.example` a propósito |
 
-> `POSTGRES_*`, `API_DB_*` y `CARGAR_DATOS_PRUEBA` **solo se aplican la primera vez** que se crea la base. Si los cambia después, tiene que recrear la base (`docker compose down -v`).
+> `POSTGRES_*`, `API_DB_*`, `OPS_DB_*` y `CARGAR_DATOS_PRUEBA` **solo se aplican la primera vez** que se crea la base. Si los cambia después, tiene que recrear la base (`docker compose down -v`).
 
 ### API
 
@@ -568,6 +577,7 @@ Todas van en el archivo `.env` de la **raíz** del proyecto. Las leen Docker (ba
 | `ENTORNO` | `desarrollo` | `desarrollo`, `pruebas` o `produccion`. En producción se ocultan `/docs` y `/openapi.json`, y no se ponen contraseñas de prueba |
 | `DB_HOST` | `127.0.0.1` | Dónde está PostgreSQL visto desde la API |
 | `DB_POOL_MIN` / `DB_POOL_MAX` | `2` / `10` | Conexiones abiertas a la base |
+| `PROXIES_CONFIABLES` | `0` | Cuántos proxies propios hay delante de la API (FastAPI Cloud, Nginx, Cloudflare). Con `1`, la IP del visitante se toma del último valor de `X-Forwarded-For`. En desarrollo, `0`. Nunca ponga más de los que hay: el visitante podría inventarse su IP |
 | `JWT_SECRETO` | — (**obligatoria**) | Firma de los access tokens. Mínimo 32 caracteres, aleatoria. Si se cambia, se cierran todas las sesiones |
 | `JWT_MINUTOS_ACCESO` | `15` | Duración del access token |
 | `REFRESH_DIAS` | `7` | Duración del refresh token (la sesión) |
@@ -581,13 +591,13 @@ Todas van en el archivo `.env` de la **raíz** del proyecto. Las leen Docker (ba
 | `PASARELA` | `simulada` | `simulada` (página de pago de prueba; **no se permite en producción**) o `ninguna` (sin pagos en línea: el anticipo se cobra en el hotel) |
 | `PASARELA_SECRETO_WEBHOOK` | (vacío) | Clave para firmar los avisos de la pasarela. Vacía solo en desarrollo; **obligatoria** en pruebas y producción, salvo con `PASARELA=ninguna` |
 | `ENLACE_CONTRASENA_HORAS` | `24` | Vigencia del enlace para definir contraseña (1 a 72) |
-| `TAREAS_ACTIVAS` | `true` | Activa las tareas programadas. Si hay varias copias de la API, solo una debe tenerlas en `true` |
+| `TAREAS_ACTIVAS` | `true` | Activa las tareas programadas. Con varias copias de la API se puede dejar en `true` en todas: un candado en la base hace que cada tarea corra una sola vez |
 
 ---
 
 ## 10. Usuarios de prueba
 
-Existen solo si `CARGAR_DATOS_PRUEBA=true`. **Todos usan la contraseña que usted puso en `CONTRASENA_DATOS_PRUEBA`**, que la API les pone al arrancar en desarrollo.
+Existen solo si `CARGAR_DATOS_PRUEBA=true`. **Todos usan la contraseña que usted puso en `CONTRASENA_DATOS_PRUEBA`**, que la API les pone al arrancar en desarrollo (con el usuario `OPS_DB_USER`).
 
 > ⚠️ Una copia del sistema con datos de prueba **nunca debe quedar expuesta a internet**: cualquiera que conozca esa contraseña entra como administrador.
 
@@ -628,13 +638,13 @@ Resumen:
 
 ## 12. Base de datos
 
-**Toda la documentación de la base está en [`db/README.md`](db/README.md)**: cómo se ejecutan los scripts, convenciones, seguridad, contrato con la API, diagrama entidad-relación, ciclos de vida, matriz de permisos, catálogo de los 136 stored procedures, decisiones técnicas, pruebas y diccionario de datos.
+**Toda la documentación de la base está en [`db/README.md`](db/README.md)**: cómo se ejecutan los scripts, convenciones, seguridad, contrato con la API, diagrama entidad-relación, ciclos de vida, matriz de permisos, catálogo de los 137 stored procedures, decisiones técnicas, pruebas y diccionario de datos.
 
 | | |
 |---|---|
 | Motor | PostgreSQL 16 |
 | Tablas | 42 en 7 áreas: seguridad, hoteles y habitaciones, clientes y personal, reservaciones y pagos, inventario y lavandería, limpieza y mantenimiento, bitácora y contenido web |
-| Stored procedures | 136 públicos para la API + 31 rutinas internas, todos de un dueño **sin superusuario** (`horiani_owner`) |
+| Stored procedures | 137 públicos (135 para la API y 2 de aprovisionamiento, solo para `horiani_ops`) + 31 rutinas internas, todos de un dueño **sin superusuario** (`horiani_owner`) |
 | Acceso | La API solo ejecuta stored procedures; no tiene permisos sobre tablas |
 | Errores | SQLSTATE propio `HH401`, `HH403`, `HH404`, `HH409`, `HH422`, `HH423` → mismo código HTTP |
 | Concurrencia | Restricciones de exclusión sobre rangos de fechas + bloqueos de fila: imposible reservar dos veces la misma habitación |
@@ -700,18 +710,20 @@ Acordadas con el cliente. La versión completa está en el documento de reglas d
 ## 14. Seguridad
 
 - **Credenciales solo en `.env`**, nunca en el código ni en los scripts. `.env` está en `.gitignore`.
-- **Dos usuarios de base de datos:** el dueño (solo para crear la base) y el de la API (solo ejecuta stored procedures).
+- **Usuarios de base de datos separados:** el dueño (solo para crear la base), el de la API (solo ejecuta stored procedures) y el de semillas (solo crea el primer administrador y pone las contraseñas de prueba; la API no puede hacer eso).
 - **Sin SQL armado con texto:** la API llama stored procedures con parámetros, y los stored procedures no usan SQL dinámico.
 - **Contraseñas con Argon2id**, calculadas en la API: la base nunca recibe la contraseña.
 - **Access token corto (15 min) + refresh token rotativo** (7 días) guardado como hash. Reutilizar un refresh token cierra todas las sesiones del usuario.
 - **5 intentos fallidos** de inicio de sesión bloquean la cuenta 15 minutos. Con contraseña incorrecta la respuesta es siempre la misma, exista o no la cuenta, para que no se pueda averiguar qué correos están registrados.
-- **Límite de peticiones** por IP (y por correo en el inicio de sesión): 429 al pasarse. Máximo 4 cálculos de contraseña a la vez y peticiones de hasta 1 MiB.
+- **Límite de peticiones** por IP (y por correo en el inicio de sesión): 429 al pasarse. El contador vive en PostgreSQL, así que sirve igual con una o con varias copias de la API, y detrás de un proxy toma la IP real del visitante (`PROXIES_CONFIABLES`).
+- **Peticiones de hasta 1 MiB**, también cuando el cuerpo llega por partes (*chunked*). Máximo 4 cálculos de contraseña a la vez.
 - **El refresh token sale por el mismo canal por el que llegó:** un script en la web no puede sacarlo de la cookie `HttpOnly`.
 - **El enlace para definir contraseña** lleva el token después de `#`, así que no queda en los logs de ningún servidor.
 - **Permisos validados dentro de cada stored procedure** (incluido el hotel): aunque la API tuviera un error, la base no deja pasar la operación.
 - **Los stored procedures no corren como superusuario:** su dueño es `horiani_owner`, un rol sin inicio de sesión que solo controla esta base.
+- **Nadie más tiene permisos:** el script `080` quita cualquier permiso que no sea de nuestros roles. En Supabase eso cierra su API REST automática, que de otro modo dejaría ejecutar los stored procedures con su llave pública.
 - **Encabezados de seguridad:** `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` en `/auth` y HSTS con HTTPS.
-- **41 pruebas automáticas** revisan permisos por rol y por hotel, recursos ajenos, pagos y la estructura de la base. Se corren con `uv run pytest`.
+- **62 pruebas automáticas** revisan permisos por rol y por hotel, recursos ajenos, pagos, el borde HTTP (IP real, límites, tamaño), los tokens y la estructura y permisos de la base. Se corren con `uv run pytest`.
 - **Pagos:** la reservación solo se confirma con el aviso de la pasarela firmado con HMAC-SHA256; el navegador no puede confirmar un pago.
 - **Doble clic y reintentos:** las operaciones de dinero usan `Idempotency-Key`, y la segunda llamada devuelve el resultado de la primera.
 - **El puerto de PostgreSQL** solo se publica en `127.0.0.1`.
@@ -730,16 +742,17 @@ El servidor de producción todavía no está definido. Lo mínimo que hay que ca
    - `COOKIE_SEGURA=true` (la API debe estar detrás de HTTPS).
    - `URL_API`, `URL_WEB` y `ORIGENES_CORS` con los dominios reales (`https://`).
    - `PASARELA=ninguna` mientras no haya BAC o VisaNet: la web y el panel funcionan, y el anticipo se cobra en el hotel. Cuando se integre la pasarela real, su nombre y `PASARELA_SECRETO_WEBHOOK`.
-2. Crear el primer administrador (la base empieza sin usuarios):
+   - `PROXIES_CONFIABLES=1` si hay un proxy delante (lo normal).
+   - **Sin** `OPS_DB_USER` ni `OPS_DB_PASSWORD`: la API no los necesita, y si aparecen avisa en el log.
+2. Crear el primer administrador (la base empieza sin usuarios). Se hace **desde su computadora**, con un `.env` que apunte a la base de producción y tenga `OPS_DB_USER` / `OPS_DB_PASSWORD`:
    ```
    cd apps/api
    uv run python -m app.semillas.administrador admin@dominio-del-hotel.com
    ```
    Pide la contraseña (mínimo 12 caracteres) sin mostrarla. Si se corre otra vez, no cambia nada.
 3. Arrancar la API sin recarga automática: `uv run fastapi run app/main.py`.
-   - Si el proxy inverso (Nginx, Cloudflare…) está **en otra máquina**, agregue `--forwarded-allow-ips="<IP del proxy>"`, para que la API vea la IP real del visitante (la usan la bitácora y el límite de peticiones). Nunca use `*`.
    - Los scripts nuevos de base de datos (`035` en adelante) empiezan con el bloque que cambia a `horiani_owner` ([`db/README.md`, sección 16](db/README.md#16-cómo-agregar-o-cambiar-un-script)), para que lo que creen no quede del superusuario.
-   - El límite de peticiones y las tareas programadas viven en la memoria de la API: corra **una sola copia**. Si algún día hay varias, ponga el límite también en el proxy y deje `TAREAS_ACTIVAS=true` solo en una.
+   - Puede haber varias copias de la API: el límite de peticiones vive en la base y cada tarea programada tiene un candado para correr una sola vez.
 
 > La API **no arranca** con `ENTORNO=produccion` y `PASARELA=simulada`, a propósito, para que nunca se acepten pagos falsos en producción. Use `PASARELA=ninguna`.
 
@@ -793,9 +806,22 @@ Ninguno requiere cambiar la estructura de la base de datos: todos se configuran 
 | Pendiente | Por qué quedó | Mitigación actual |
 |---|---|---|
 | El registro dice "Ya existe una cuenta con ese correo" (se puede saber si un correo está registrado) | Ocultarlo exige verificar el correo, y no hay servicio de correo | Máximo 5 registros por hora por IP |
-| Bloqueo de cuenta usado como ataque (5 intentos dejan fuera al dueño 15 minutos) | Cambiarlo por retraso progresivo o CAPTCHA requiere el frontend | Límite por IP y por correo |
+| Bloqueo de cuenta usado como ataque (H-02: 5 intentos dejan fuera al dueño 15 minutos) | Cambiarlo por retraso progresivo o CAPTCHA requiere el frontend | Límite por IP y por correo |
 | Política de contraseñas (lista de contraseñas comunes, obligar a cambiar la temporal de los empleados) | Requiere cambios en el frontend y en el flujo de empleados | Mínimo 8 caracteres (12 para el administrador semilla) |
 | Recuperación de contraseña por autoservicio | Requiere servicio de correo | El personal genera un enlace de un solo uso |
+| Más pruebas (H-07): cupones, reembolsos, inventario, lavandería, limpieza, concurrencia | Se agregan módulo por módulo junto con la web | 62 pruebas de seguridad, reservaciones y estructura |
+| Access token vigente 15 min después de cerrar sesión (H-10) | Ventana corta y aceptada | La desactivación de un usuario sí es inmediata |
+| Ronda 2 de la auditoría del 1 dic: H-13 (dos anticipos pendientes), H-17 (asignar limpieza), H-18, H-19 (nombres de archivos), H-20 y H-28 (rendimiento), H-22, H-25 a H-27, H-30 | Mejoras sin riesgo inmediato | — |
+
+### Decisiones pendientes del cliente (auditoría del 1 dic)
+
+| Tema | Pregunta |
+|---|---|
+| H-06 | ¿Qué cambios manuales de estado de habitación se permiten (por ejemplo, no sacar de "ocupada" sin check-out)? |
+| H-08 | ¿El registro puede seguir diciendo que el correo ya existe? |
+| H-12 | ¿Se puede desactivar un hotel o bajar la capacidad de un tipo con reservaciones vigentes? |
+| H-23 | ¿Recepción puede ver a los clientes de los 4 hoteles y generar el enlace de contraseña por ellos? |
+| H-31 | Cupones: ¿la vigencia se mide el día que se reserva o en las fechas de la estancia? Reembolso: ¿las horas se cuentan desde la medianoche o desde la hora de check-in? |
 
 ---
 
@@ -834,12 +860,15 @@ Ninguno requiere cambiar la estructura de la base de datos: todos se configuran 
 | `ModuleNotFoundError: No module named 'app…'` | La API se corrió desde otra carpeta | Ejecute `uv run fastapi dev app/main.py` **desde `apps/api`** |
 | `No module named 'fastapi'` u otra librería | No se instalaron las dependencias | `uv sync` en `apps/api` |
 | `address already in use` en el puerto 8000 | Ya hay una API corriendo (quizás en otra terminal) | Ciérrela con `Ctrl + C`, o use otro puerto: `uv run fastapi dev app/main.py --port 8001` |
-| Iniciar sesión con `admin@horiani.test` da **401** | Los usuarios de prueba no tienen contraseña: `CONTRASENA_DATOS_PRUEBA` está vacía o tiene menos de 8 caracteres, o `ENTORNO=produccion` | Corríjalo y reinicie la API. Al arrancar debe salir `Contraseña de prueba definida para … usuarios` |
+| Iniciar sesión con `admin@horiani.test` da **401** | Los usuarios de prueba no tienen contraseña: `CONTRASENA_DATOS_PRUEBA` está vacía o tiene menos de 8 caracteres, faltan `OPS_DB_USER` / `OPS_DB_PASSWORD`, o `ENTORNO=produccion` | Corríjalo y reinicie la API. Al arrancar debe salir `Contraseña de prueba definida para … usuarios` |
 | Iniciar sesión da **423** | 5 intentos fallidos seguidos (solo se avisa cuando la contraseña es correcta) | Espere 15 minutos |
 | Cualquier ruta responde **429** `demasiadas_solicitudes` | Se pasó el límite de peticiones | Espere los segundos que indica el encabezado `Retry-After`, o reinicie la API (el contador vive en memoria) |
 | `ORIGENES_CORS no puede ser '*'` al arrancar | Se configuró `*` | Ponga las direcciones exactas, separadas por coma |
 | `Fuera de desarrollo PASARELA_SECRETO_WEBHOOK es obligatorio` | `ENTORNO=pruebas` o `produccion` sin secreto | Genere uno con el comando del paso 6.2, o use `PASARELA=ninguna` |
 | `uv run pytest` falla en casi todo con `PoolTimeout` | La base no está encendida | `docker compose up -d` y repita |
+| `uv run pytest` da **401** en casi todas las pruebas | Faltan `OPS_DB_USER` / `OPS_DB_PASSWORD` en el `.env`, o se agregaron después de crear la base | Agréguelos y recree la base (`docker compose down -v` y `up -d`) |
+| `Faltan OPS_DB_USER y OPS_DB_PASSWORD en el .env` al crear el administrador | El comando de semillas usa su propio usuario, no el de la API | Agréguelos al `.env` |
+| `permission denied for function sp_seguridad_crear_administrador_semilla` | Se intentó con el usuario de la API | Es lo esperado: use el comando de semillas, que se conecta con `OPS_DB_USER` |
 | `/docs` responde 404 | `ENTORNO=produccion` oculta la documentación | Use `ENTORNO=desarrollo` en su computadora |
 | `La pasarela simulada no se permite en producción` | `ENTORNO=produccion` con `PASARELA=simulada` | Ver [sección 15](#15-puesta-en-producción) |
 
