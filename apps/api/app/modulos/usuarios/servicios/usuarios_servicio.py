@@ -34,7 +34,7 @@ async def generar_enlace_contrasena(
         conf.enlace_contrasena_horas
     )
     return {
-        'url': f"{conf.url_web.rstrip('/')}/definir-contrasena?token={token}",
+        'url': f"{conf.url_web.rstrip('/')}/definir-contrasena#token={token}",
         'correo': fila['correo'],
         'expira_en': fila['expira_en']
     }

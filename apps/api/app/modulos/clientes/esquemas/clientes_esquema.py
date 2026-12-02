@@ -22,7 +22,7 @@ class RegistrarClienteEsquema(EsquemaBase):
     telefono: Telefono
     tipo_documento: TipoDocumento
     numero_documento: Documento
-    pais: str = "Guatemala"
+    pais: Pais = "Guatemala"
     correo: Correo | None = Field(None, description="Si se envía, se crea su cuenta sin contraseña")
 
 
@@ -32,7 +32,7 @@ class ActualizarClienteEsquema(EsquemaBase):
     telefono: Telefono
     tipo_documento: TipoDocumento
     numero_documento: Documento
-    pais: str = "Guatemala"
+    pais: Pais = "Guatemala"
 
 
 class MiPerfilEsquema(EsquemaBase):

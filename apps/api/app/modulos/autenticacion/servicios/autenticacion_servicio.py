@@ -43,8 +43,15 @@ async def _abrir_sesion(id_usuario: int, rol: str, ip: str | None, agente: str |
 
 async def registrar_cliente(datos: RegistroClienteEsquema, ip: str | None, agente: str | None) -> SesionEmitida:
     hash_ = await hashear_contrasena(datos.contrasena)
-    fila = await repositorio.registrar_cliente(datos.correo, hash_, datos.nombres, datos.apellidos, datos.telefono,
-                                               datos.tipo_documento, datos.numero_documento, datos.pais)
+    try:
+        fila = await repositorio.registrar_cliente(datos.correo, hash_, datos.nombres, datos.apellidos,
+                                                   datos.telefono, datos.tipo_documento, datos.numero_documento,
+                                                   datos.pais)
+    except ErrorAplicacion as e:
+        if e.codigo == "documento_registrado":
+            raise ErrorAplicacion("No fue posible crear la cuenta con esos datos. Si ya se hospedó con nosotros, "
+                                  "acérquese a recepción para activar su cuenta", "registro_no_disponible", 409) from e
+        raise
     return await _abrir_sesion(fila["id_usuario"], "cliente", ip, agente)
 
 
@@ -52,16 +59,11 @@ async def iniciar_sesion(datos: InicioSesionEsquema, ip: str | None, agente: str
     await verificar_limite(f"login-correo:{datos.correo.lower()}", 5, 60)
     cred = await repositorio.obtener_credenciales(datos.correo)
 
-    if cred and cred["bloqueado_hasta"] and cred["bloqueado_hasta"] > datetime.now(UTC):
-        raise _error_bloqueo(cred["bloqueado_hasta"])
-
     valida = await verificar_contrasena(cred["contrasena_hash"] if cred else None, datos.contrasena)
     if not cred:
         raise ErrorAplicacion(*_CREDENCIALES_INVALIDAS)
     if not valida:
-        intento = await repositorio.registrar_intento_login(cred["id_usuario"], False)
-        if intento and intento["bloqueado_hasta"]:  
-            raise _error_bloqueo(intento["bloqueado_hasta"])
+        await repositorio.registrar_intento_login(cred["id_usuario"], False)
         raise ErrorAplicacion(*_CREDENCIALES_INVALIDAS)
 
     if not cred["activo"]:

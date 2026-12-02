@@ -20,8 +20,8 @@ class CrearEmpleadoEsquema(EsquemaBase):
     nombres: Nombre
     apellidos: Nombre
     dpi: str = Field(pattern=r"^[0-9]{13}$", description="13 dígitos, sin espacios ni guiones")
-    telefono: str | None = None
-    puesto: Telefono
+    telefono: Telefono | None = None
+    puesto: Nombre
     fecha_ingreso: date
     ids_hotel: list[int] = Field(min_length=1, max_length=10)
     correo: Correo | None = Field(None, description="Si se envía, se crea su usuario con el rol indicado")
@@ -38,7 +38,7 @@ class CrearEmpleadoEsquema(EsquemaBase):
 class ActualizarEmpleadoEsquema(EsquemaBase):
     nombres: Nombre
     apellidos: Nombre
-    telefono: str | None = None
+    telefono: Telefono | None = None
     puesto: Nombre
 
 

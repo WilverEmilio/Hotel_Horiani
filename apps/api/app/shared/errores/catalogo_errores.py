@@ -1,4 +1,5 @@
 import logging
+import re
 
 import psycopg
 
@@ -25,25 +26,29 @@ SQLSTATE_HTTP: dict[str, tuple[int, str, str]] = {
     "22001": (400, "texto_muy_largo", "Uno de los textos es demasiado largo"),
 }
 
+_NOMBRE_INTERNO = re.compile(r"^(ck|uq|ex|fk|pk)_")
+
 def traducir_error_bd(e: psycopg.Error) -> ErrorAplicacion:
     estado_sql = e.sqlstate or ""
     diag = e.diag
     mensaje = diag.message_primary or MENSAJE_INTERNO
 
     if estado_sql.startswith("HH4") and estado_sql[2:].isdigit():
-        return ErrorAplicacion(mensaje, diag.message_detail or 'error_negocio', int(estado_sql[2:]))
-    
+        codigo = diag.message_detail or 'error_negocio'
+        if _NOMBRE_INTERNO.match(codigo):
+            codigo = 'dato_invalido'
+        return ErrorAplicacion(mensaje, codigo, int(estado_sql[2:]))
+
     if estado_sql == '23514':
-        return ErrorAplicacion('Uno de los datos no cumple las reglas del sistema', 
-    diag.constraint_name or 'dato_invalido', 422)
+        if diag.constraint_name:
+            log.info('Restricción CHECK rechazada: %s', diag.constraint_name)
+        return ErrorAplicacion('Uno de los datos no cumple las reglas del sistema', 'dato_invalido', 422)
 
     if estado_sql in SQLSTATE_HTTP:
         estado, codigo, texto = SQLSTATE_HTTP[estado_sql]
         if estado_sql == "23001" and diag.message_primary:
             texto = diag.message_primary  
-        if estado_sql == "23P01" and diag.constraint_name:
-            codigo = diag.constraint_name
         return ErrorAplicacion(texto, codigo, estado)
 
-    log.error('Error de base de datos no controlado [%s]: %s | %s', estado_sql, mensaje, diag.message_detail)
+    log.error('Error de base de datos no controlado [%s] en %s: %s', estado_sql, diag.constraint_name or diag.table_name or '-', mensaje)
     return ErrorAplicacion(MENSAJE_INTERNO, 'error_interno', 500)

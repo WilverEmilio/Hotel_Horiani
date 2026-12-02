@@ -14,6 +14,7 @@ from ..esquemas.autenticacion_esquema import (
     InicioSesionEsquema,
     RegistroClienteEsquema,
     TokenRefrescoEsquema,
+    ValidarEnlaceEsquema,
 )
 from ..servicios import autenticacion_servicio as servicio
 from ..tipos.autenticacion_tipo import SesionEmitida
@@ -110,8 +111,8 @@ async def cambiar_contrasena(datos: CambioContrasenaEsquema, actor: ActorDep):
     return resp
 
 
-async def validar_enlace(token: str):
-    return respuesta("Enlace válido", await servicio.validar_enlace(token))
+async def validar_enlace(datos: ValidarEnlaceEsquema):
+    return respuesta("Enlace válido", await servicio.validar_enlace(datos.token))
 
 
 async def usar_enlace(datos: DefinirContrasenaEsquema):

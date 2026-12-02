@@ -30,6 +30,9 @@ class CambioContrasenaEsquema(EsquemaBase):
     contrasena_nueva: Contrasena
 
 
-class DefinirContrasenaEsquema(EsquemaBase):
+class ValidarEnlaceEsquema(EsquemaBase):
     token: str = Field(min_length=20, max_length=200)
+
+
+class DefinirContrasenaEsquema(ValidarEnlaceEsquema):
     contrasena: Contrasena
