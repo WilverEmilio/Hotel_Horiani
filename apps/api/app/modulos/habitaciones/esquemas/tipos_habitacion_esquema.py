@@ -30,7 +30,7 @@ class PrecioBaseEsquema(EsquemaBase):
 
 
 class ServiciosTipoEsquema(EsquemaBase):
-    ids_servicio: list[int] = Field(default_factory=list, description="Lista completa; reemplaza la actual")
+    ids_servicio: list[int] = Field(default_factory=list, max_length=50, description="Lista completa; reemplaza la actual")
 
 
 class CrearTarifaEsquema(EsquemaBase):

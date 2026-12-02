@@ -68,7 +68,7 @@ class ItemEsquema(EsquemaBase):
 
 
 class BlancosEsquema(EsquemaBase):
-    items: list[ItemEsquema] = Field(min_length=1)
+    items: list[ItemEsquema] = Field(min_length=1, max_length=50)
 
 
 class ExistenciasConsulta(ConsultaPaginada):

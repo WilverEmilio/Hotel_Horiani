@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from ....config.entorno import obtener_configuracion
 from ....shared.errores.error_aplicacion import ErrorAplicacion
+from ....shared.middleware.limite_peticiones import verificar_limite
 from ....shared.utilidades.contrasena import hashear_contrasena, verificar_contrasena
 from ....shared.utilidades.tokens import (
     crear_token_acceso,
@@ -17,7 +18,6 @@ from ..esquemas.autenticacion_esquema import (
 )
 from ..repositorios import autenticacion_repositorio as repositorio
 from ..tipos.autenticacion_tipo import SesionEmitida
-from ....shared.middleware.limite_peticiones import verificar_limite
 
 _CREDENCIALES_INVALIDAS = ("Correo o contraseña incorrectos", "credenciales_invalidas", 401)
 _ENLACE_INVALIDO = ('El enlace no es válido o ya venció. Solicite uno nuevo',

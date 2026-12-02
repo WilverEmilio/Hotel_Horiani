@@ -44,4 +44,4 @@ class ImagenHotelEsquema(EsquemaBase):
 
 class OrdenImagenesHotelEsquema(EsquemaBase):
     seccion: SeccionImagen
-    ids: list[int] = Field(min_length=1, description="Ids de las imágenes en el orden deseado")
+    ids: list[int] = Field(min_length=1, max_length=100, description="Ids de las imágenes en el orden deseado")

@@ -1,8 +1,8 @@
 from fastapi import APIRouter
 
+from ....shared.middleware.limite_peticiones import limite_por_ip
 from ..controladores import estancia_controlador as estancia
 from ..controladores import reservaciones_controlador as c
-from ....shared.middleware.limite_peticiones import limite_por_ip
 
 rutas_disponibilidad_publico = APIRouter(prefix="/publico/hoteles/{id_hotel}", tags=["Público"])
 p = rutas_disponibilidad_publico

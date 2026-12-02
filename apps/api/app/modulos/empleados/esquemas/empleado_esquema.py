@@ -10,7 +10,7 @@ from ....shared.esquemas.comunes import (
     Direccion,
     EsquemaBase,
     Nombre,
-    Telefono
+    Telefono,
 )
 
 RolPersonal = Literal["administrador", "operador", "oficinista", "limpieza", "lavanderia"]

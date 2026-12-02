@@ -1,6 +1,7 @@
+import json
 from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ....shared.esquemas.comunes import EsquemaBase, EsquemaConsulta
 
@@ -14,6 +15,13 @@ class GuardarContenidoEsquema(EsquemaBase):
     valor: Any = Field(description="texto: string; imagen: {url, alt}; lista: arreglo. Se guarda tal cual")
     orden: int = Field(0, ge=0)
     publicado: bool = True
+    
+    @field_validator("valor")
+    @classmethod
+    def _tamano(cls, valor: Any) -> Any:
+        if len(json.dumps(valor, ensure_ascii=False)) > 20_000:
+            raise ValueError("El contenido es demasiado grande (máximo 20 000 caracteres)")
+        return valor
 
 
 class PublicadoEsquema(EsquemaBase):

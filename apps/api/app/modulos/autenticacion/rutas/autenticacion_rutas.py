@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-from ..controladores import autenticacion_controlador as c
 from ....shared.middleware.limite_peticiones import limite_por_ip
+from ..controladores import autenticacion_controlador as c
 
 rutas_autenticacion = APIRouter(prefix="/auth", tags=["Autenticación"])
 r = rutas_autenticacion

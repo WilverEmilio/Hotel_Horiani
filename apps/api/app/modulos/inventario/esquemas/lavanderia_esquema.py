@@ -19,13 +19,13 @@ class ItemDevueltoEsquema(EsquemaBase):
 
 class RecibirLoteEsquema(EsquemaBase):
     id_hotel: int
-    items: list[ItemEsquema] = Field(min_length=1)
+    items: list[ItemEsquema] = Field(min_length=1, max_length=50)
     observacion: TextoOpcional = None
 
 
 class DevolverLoteEsquema(EsquemaBase):
     items: list[ItemDevueltoEsquema] = Field(
-        min_length=1, description="Cantidad devuelta por artículo; lo que falte queda como faltante")
+        min_length=1, max_length=50, description="Cantidad devuelta por artículo; lo que falte queda como faltante")
     observacion: TextoOpcional = None
 
 
