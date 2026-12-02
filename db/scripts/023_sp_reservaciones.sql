@@ -860,6 +860,10 @@ BEGIN
     PERFORM interno.sp_comun_exigir_permiso(v_actor, 'RESERVACIONES_GESTIONAR');
     PERFORM interno.sp_comun_exigir_texto(p_motivo, 'motivo');
 
+    -- H-14: igual que al crear una reservación, primero se liberan las vencidas. Si no, la lista
+    -- de habitaciones libres ofrece una que la base todavía tiene apartada (hasta 1 minuto).
+    PERFORM sp_reservaciones_expirar_pendientes();
+
     SELECT rh.* INTO v_rh FROM reservacion_habitacion rh
      WHERE rh.id_reservacion_habitacion = p_id_reservacion_habitacion FOR UPDATE;
     IF NOT FOUND THEN

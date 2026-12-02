@@ -49,7 +49,7 @@ def iniciar_tareas() -> None:
     _programador.add_job(expirar_reservaciones, IntervalTrigger(minutes=1), id="expirar_reservaciones",
                          max_instances=1, coalesce=True)
     _programador.add_job(sincronizar_mantenimiento, CronTrigger(hour=0, minute=5, timezone=ZONA),
-                         id="sincronizar_mantenimiento", max_instances=1, coalesce=True, misfire_grace_time=3600),
+                         id="sincronizar_mantenimiento", max_instances=1, coalesce=True, misfire_grace_time=3600)
     _programador.add_job(depurar_sesiones, CronTrigger(hour=3, minute=0, timezone=ZONA),
                          id="depurar_sesiones", max_instances=1, coalesce=True, misfire_grace_time=3600)
     _programador.start()

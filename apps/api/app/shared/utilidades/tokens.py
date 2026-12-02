@@ -8,6 +8,7 @@ from ...config.entorno import obtener_configuracion
 
 _ALGORITMO = 'HS256'
 _EMISOR = 'horiani-api'
+_AUDIENCIA = 'horiani' 
 
 def crear_token_acceso(id_usuario: int, rol: str) -> tuple[str, int]:
     conf = obtener_configuracion()
@@ -17,6 +18,7 @@ def crear_token_acceso(id_usuario: int, rol: str) -> tuple[str, int]:
         'sub': str(id_usuario),
         'rol': rol,
         'iss': _EMISOR,
+        'aud': _AUDIENCIA,
         'iat': ahora,
         'exp': ahora + timedelta(seconds=segundos),
         'typ': 'acceso'
@@ -36,12 +38,9 @@ def leer_token_acceso(token: str) -> dict | None:
             conf.jwt_secreto.get_secret_value(),
             algorithms = [_ALGORITMO],
             issuer = _EMISOR,
+            audience = _AUDIENCIA,
             options = {
-                'require': [
-                    'exp', 
-                    'sub',
-                    'iss'
-                ]
+                'require': ['exp', 'iat', 'sub', 'iss', 'aud', 'rol', 'typ']
             }
         )
     except jwt.PyJWTError:

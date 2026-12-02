@@ -47,7 +47,7 @@ def traducir_error_bd(e: psycopg.Error) -> ErrorAplicacion:
     if estado_sql in SQLSTATE_HTTP:
         estado, codigo, texto = SQLSTATE_HTTP[estado_sql]
         if estado_sql == "23001" and diag.message_primary:
-            texto = diag.message_primary  
+            log.warning('Operación rechazada por un trigger: %s', diag.message_primary)
         return ErrorAplicacion(texto, codigo, estado)
 
     log.error('Error de base de datos no controlado [%s] en %s: %s', estado_sql, diag.constraint_name or diag.table_name or '-', mensaje)

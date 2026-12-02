@@ -558,6 +558,10 @@ DECLARE
     v_entran    INTEGER;
     v_salen     INTEGER;
 BEGIN
+    IF NOT pg_try_advisory_xact_lock(hashtextextended('tarea:sincronizar_mantenimiento', 0)) THEN
+        RETURN 0;
+    END IF;
+
     UPDATE habitacion h SET estado = 'en_mantenimiento'
      WHERE h.estado = 'disponible' AND h.activo
        AND EXISTS (SELECT 1 FROM bloqueo_habitacion b
@@ -569,7 +573,7 @@ BEGIN
      WHERE h.estado = 'en_mantenimiento' AND h.activo
        AND EXISTS (SELECT 1 FROM bloqueo_habitacion b
                     WHERE b.id_habitacion = h.id_habitacion AND b.activo
-                      AND upper(b.periodo) <= v_hoy AND upper(b.periodo) > v_hoy - 7)
+                      AND upper(b.periodo) <= v_hoy)
        AND NOT EXISTS (SELECT 1 FROM bloqueo_habitacion b
                         WHERE b.id_habitacion = h.id_habitacion AND b.activo
                           AND b.periodo @> v_hoy);

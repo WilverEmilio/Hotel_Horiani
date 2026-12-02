@@ -622,6 +622,17 @@ BEGIN
         PERFORM interno.sp_comun_error('HH404', 'habitacion_no_encontrada', 'Habitación no encontrada');
     END IF;
 
+    -- H-05: cada reservación guarda el tipo (y el precio) con el que se hizo. Si la habitación
+    -- cambia de tipo con reservaciones vigentes, la reservación quedaría en una habitación de otro
+    -- tipo y ya no se podría reasignar. Primero hay que mover esas reservaciones.
+    IF (v_anterior ->> 'id_tipo_habitacion')::bigint IS DISTINCT FROM p_id_tipo_habitacion AND EXISTS (
+        SELECT 1 FROM reservacion_habitacion rh
+         WHERE rh.id_habitacion = p_id_habitacion AND rh.activa
+           AND upper(rh.periodo) > interno.sp_comun_hoy()) THEN
+        PERFORM interno.sp_comun_error('HH409', 'habitacion_con_reservaciones',
+            'La habitación tiene reservaciones vigentes: reasígnelas antes de cambiarle el tipo');
+    END IF;
+
     UPDATE habitacion h
        SET id_tipo_habitacion = p_id_tipo_habitacion, numero = btrim(p_numero), piso = p_piso
      WHERE h.id_habitacion = p_id_habitacion;

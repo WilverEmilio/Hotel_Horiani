@@ -138,6 +138,11 @@ DECLARE
     v_enlaces  INTEGER;
     v_limites  INTEGER;
 BEGIN
+    IF NOT pg_try_advisory_xact_lock(hashtextextended('tarea:depurar_vencidos', 0)) THEN
+        RETURN QUERY SELECT 0, 0, 0;
+        RETURN;
+    END IF;
+
     DELETE FROM token_refresco t
      WHERE t.expira_en < v_limite OR t.revocado_en < v_limite OR t.usado_en < v_limite;
     GET DIAGNOSTICS v_tokens = ROW_COUNT;
