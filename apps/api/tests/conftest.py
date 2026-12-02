@@ -1,0 +1,70 @@
+"""Configuración común de las pruebas.
+
+Las pruebas son de INTEGRACIÓN: llaman a la API de verdad (con TestClient) y la API llama a los
+stored procedures de la base de datos de desarrollo. Necesitan:
+  - la base encendida (docker compose up -d) y creada con CARGAR_DATOS_PRUEBA=true;
+  - el .env de la raíz (el mismo que usa la API).
+
+Cada prueba crea sus propios datos con fechas lejanas y valores únicos, así que se pueden correr
+muchas veces sin recrear la base.
+"""
+import datetime as dt
+import random
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.shared.middleware.limite_peticiones import limitador
+
+CONTRASENA = "Prueba2026!"   # la de CONTRASENA_DATOS_PRUEBA en .env.example
+API = "/api/v1"
+
+
+@pytest.fixture(scope="session")
+def cliente():
+    """Un solo TestClient para todas las pruebas. El `with` ejecuta el ciclo de vida de la API
+    (abre la base y pone las contraseñas de prueba). Se usa la IP 127.0.0.1 porque la base guarda
+    la IP en la bitácora como tipo inet, y el valor por defecto de TestClient ('testclient') no lo es."""
+    with TestClient(app, client=("127.0.0.1", 50000)) as c:
+        yield c
+
+
+@pytest.fixture(autouse=True)
+def _sin_limites():
+    """Cada prueba empieza con el contador de peticiones en cero."""
+    limitador.reiniciar()
+    yield
+    limitador.reiniciar()
+
+
+_tokens: dict[str, str] = {}
+
+
+@pytest.fixture
+def sesion(cliente):
+    """sesion("recepcion@horiani.test") -> encabezados con el token. Inicia sesión una sola vez por usuario."""
+    def _sesion(correo: str) -> dict[str, str]:
+        if correo not in _tokens:
+            r = cliente.post(f"{API}/auth/iniciar-sesion", json={"correo": correo, "contrasena": CONTRASENA})
+            assert r.status_code == 200, r.text
+            _tokens[correo] = r.json()["datos"]["accessToken"]
+        return {"Authorization": f"Bearer {_tokens[correo]}"}
+    return _sesion
+
+
+def llave() -> dict[str, str]:
+    """Encabezado Idempotency-Key nuevo."""
+    return {"Idempotency-Key": str(uuid.uuid4())}
+
+
+def fecha(dias: int) -> str:
+    """Fecha de hoy + `dias`, en texto."""
+    return (dt.date.today() + dt.timedelta(days=dias)).isoformat()
+
+
+def dia_futuro() -> int:
+    """Un día al azar entre 100 y 330 días adelante: así las pruebas repetidas no chocan con las
+    reservaciones que crearon antes (que siguen apartando habitaciones hasta 15 minutos)."""
+    return random.randint(100, 330)
