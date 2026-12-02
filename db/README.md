@@ -8,10 +8,10 @@ Este documento explica **qué hay, por qué está así y cómo usarlo**. Los scr
 
 | Objeto | Cantidad |
 |---|---|
-| Scripts | 30 (`001` a `014` y `020` a `034`, incluidos `013_usuario_api.sh`, y `090_semilla.sh`) + `semilla/datos_prueba.sql` |
+| Scripts | 31 (`001` a `014`, `020` a `034`, `080_propietario.sql` y `090_semilla.sh`, incluido `013_usuario_api.sh`) + `semilla/datos_prueba.sql` |
 | Tablas | 42 |
 | Vistas | 1 (`vw_cupones_conciliacion`) |
-| Stored procedures que puede llamar la API | 135 |
+| Stored procedures que puede llamar la API | 136 |
 | Rutinas internas (esquema `interno`, la API no las ve) | 31 |
 | Triggers | 40 (15 de protección, 25 de `actualizado_en`) |
 | Restricciones CHECK | 90 |
@@ -68,7 +68,7 @@ docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c "SELECT script, aplicado_en FROM version_esquema ORDER BY id_version_esquema;"
 ```
 
-Debe listar los 29 scripts (más `090_semilla.sh (datos de prueba)` si se cargaron, 30 filas en total).
+Debe listar los 30 scripts (más `090_semilla.sh (datos de prueba)` si se cargaron, 31 filas en total). La última fila antes de la semilla debe ser `080_propietario.sql`.
 
 ### Sin Docker
 
@@ -105,12 +105,12 @@ POSTGRES_USER=horiani POSTGRES_DB=hotel_horiani bash 090_semilla.sh
 
 ## 2. Archivos y orden
 
-La numeración deja huecos a propósito: `001`–`019` estructura, `020`–`039` stored procedures, `090` datos.
+La numeración deja huecos a propósito: `001`–`019` estructura, `020`–`039` stored procedures, `080` dueño de los objetos, `090` datos.
 
 | Script | Contenido |
 |---|---|
 | `001_extensiones.sql` | Extensiones `citext` y `btree_gist`, esquema `interno`, tabla `version_esquema` y funciones de trigger comunes (`actualizado_en`, solo inserción, no eliminar) |
-| `002_seguridad.sql` | `rol`, `permiso`, `rol_permiso` (con los 6 roles y 24 permisos), `usuario`, `token_refresco` |
+| `002_seguridad.sql` | `rol`, `permiso`, `rol_permiso` (con los 6 roles y 25 permisos), `usuario`, `token_refresco` |
 | `003_hoteles_habitaciones.sql` | `hotel`, `hotel_configuracion`, `tipo_habitacion`, `tarifa_especial`, `servicio`, `tipo_habitacion_servicio`, `tipo_habitacion_imagen`, `habitacion` |
 | `004_clientes_empleados.sql` | `cliente`, `empleado`, `empleado_hotel`, `turno`, `empleado_turno`, `asistencia` |
 | `005_cupones.sql` | `cupon` (va antes de reservaciones porque la reservación lo referencia) |
@@ -125,6 +125,7 @@ La numeración deja huecos a propósito: `001`–`019` estructura, `020`–`039`
 | `014_enlace_contrasena.sql` | `enlace_contrasena`: enlaces de un solo uso para que un usuario sin contraseña la defina |
 | `020_sp_comun.sql` | Rutinas internas: errores, actor y permisos, hotel, paginación, bitácora |
 | `021_sp_seguridad.sql` … `034_sp_enlace_contrasena.sql` | Stored procedures por módulo (ver [catálogo](#11-catálogo-de-stored-procedures)) |
+| `080_propietario.sql` | Crea el rol `horiani_owner` (sin inicio de sesión ni superusuario) y le pasa la propiedad del esquema `interno` y de todas las tablas, vistas, tipos y funciones. Corre después de todos los demás para alcanzar cada objeto (ver [sección 4](#4-seguridad-del-acceso-a-datos)) |
 | `090_semilla.sh` | Carga `semilla/datos_prueba.sql` solo si `CARGAR_DATOS_PRUEBA=true` |
 | `semilla/datos_prueba.sql` | Datos de prueba (ver [sección 12](#12-datos-de-prueba)) |
 
@@ -182,7 +183,7 @@ El enunciado exige que **todo** acceso a datos (crear, editar y leer) sea por st
 
 ```mermaid
 flowchart LR
-    API["API FastAPI<br/>usuario API_DB_USER"] -- "EXECUTE sp_* con parámetros" --> SP["135 stored procedures<br/>SECURITY DEFINER"]
+    API["API FastAPI<br/>usuario API_DB_USER"] -- "EXECUTE sp_* con parámetros" --> SP["136 stored procedures<br/>SECURITY DEFINER<br/>dueño: horiani_owner"]
     SP --> INT["31 rutinas<br/>esquema interno"]
     SP --> T[("42 tablas")]
     INT --> T
@@ -190,17 +191,25 @@ flowchart LR
     API -. "permiso denegado sobre el esquema" .-x INT
 ```
 
-1. **Tres niveles de usuario en PostgreSQL:**
-   - `POSTGRES_USER` (dueño): crea los objetos. Solo lo usan los scripts.
-   - `horiani_api` (rol sin inicio de sesión): no tiene permisos sobre tablas ni secuencias, ni sobre el esquema `interno`; solo `EXECUTE` sobre los 135 `sp_*` que cada script otorga explícitamente.
+1. **Cuatro niveles de usuario en PostgreSQL:**
+   - `POSTGRES_USER` (superusuario del contenedor): ejecuta los scripts. Solo lo usan los scripts.
+   - `horiani_owner` (rol sin inicio de sesión ni superusuario, lo crea `080_propietario.sql`): **dueño** de las tablas y los stored procedures. Como los SP son `SECURITY DEFINER`, corren con sus permisos: si alguno tuviera un error, el daño queda limitado a esta base y no alcanza al servidor completo (no puede leer archivos del servidor, crear roles ni tocar otras bases).
+   - `horiani_api` (rol sin inicio de sesión): no tiene permisos sobre tablas ni secuencias, ni sobre el esquema `interno`; solo `EXECUTE` sobre los 136 `sp_*` que cada script otorga explícitamente.
    - `API_DB_USER` (lo crea `013_usuario_api.sh`): inicia sesión y hereda de `horiani_api`. Es el único que va en la configuración de la API.
-2. **`SECURITY DEFINER` + `SET search_path = public, pg_temp`:** los stored procedures se ejecutan con los permisos del dueño (por eso pueden tocar las tablas aunque la API no pueda) y con una ruta de búsqueda fija, para que nadie pueda suplantar una tabla o función creando otra con el mismo nombre.
+2. **`SECURITY DEFINER` + `SET search_path = public, pg_temp`:** los stored procedures se ejecutan con los permisos de su dueño, `horiani_owner` (por eso pueden tocar las tablas aunque la API no pueda) y con una ruta de búsqueda fija, para que nadie pueda suplantar una tabla o función creando otra con el mismo nombre.
 3. **Sin permisos por defecto:** `012_permisos.sql` quita `EXECUTE` a `PUBLIC` sobre toda rutina futura; cada script de stored procedures termina con su `GRANT EXECUTE ... TO horiani_api`.
 4. **Sin SQL dinámico:** ningún stored procedure usa `EXECUTE` con texto armado. El orden de los listados se resuelve con `ORDER BY CASE WHEN p_orden = '…'` y una lista blanca de valores válidos; un valor fuera de la lista responde `HH422 orden_invalido`.
 5. **Parámetros tipados:** la API llama siempre `SELECT * FROM sp_x($1, $2, …)` con parámetros del driver, nunca concatenando valores.
 6. **El usuario que pide la operación se valida en la base**, no solo en la API: cada stored procedure con sesión recibe `p_id_usuario_actor`, carga su rol y permisos (`interno.sp_comun_obtener_actor`) y valida permiso y hotel. Si el usuario fue desactivado, responde `HH401` aunque su access token no haya vencido.
 
-Prueba realizada: conectada como el usuario de la API, `SELECT count(*) FROM reservacion` responde *permission denied* y `SELECT interno.sp_reservaciones_cambiar_estado(...)` responde *permission denied for schema interno*.
+Prueba realizada: conectada como el usuario de la API, `SELECT count(*) FROM reservacion` responde *permission denied* y `SELECT interno.sp_reservaciones_cambiar_estado(...)` responde *permission denied for schema interno*. Estas comprobaciones, más "ningún objeto es del superusuario", están automatizadas en `apps/api/tests/test_estructura_bd.py`.
+
+Comprobar a mano quién es el dueño de los SP:
+```sql
+SELECT pg_get_userbyid(proowner) AS dueno, count(*)
+  FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'sp\_%'
+ GROUP BY 1;   -- debe dar: horiani_owner | 136
+```
 
 ---
 
@@ -255,7 +264,8 @@ Implementadas en `apps/api/app/job/tareas_programadas.py` con APScheduler.
 | Stored procedure | Frecuencia | Qué hace |
 |---|---|---|
 | `sp_reservaciones_expirar_pendientes()` | Cada minuto | Vence reservaciones sin anticipo a tiempo y libera sus habitaciones |
-| `sp_mantenimiento_sincronizar_estados()` | Diario, 00:05 | Pone "en mantenimiento" las habitaciones cuyo bloqueo empieza hoy |
+| `sp_mantenimiento_sincronizar_estados()` | Diario, 00:05 | Pone "en mantenimiento" las habitaciones cuyo bloqueo empieza hoy y devuelve a "disponible" las que terminaron su bloqueo |
+| `sp_seguridad_depurar_vencidos()` | Diario, 03:00 | Borra refresh tokens y enlaces de contraseña vencidos, revocados o usados hace más de 30 días |
 
 La disponibilidad no depende de estas tareas (una reservación vencida no se cuenta aunque no se haya procesado y los bloqueos se evalúan por fecha); sirven para que los estados que ve el panel estén al día.
 
@@ -363,7 +373,7 @@ flowchart TB
 |---|---|
 | `version_esquema` | Scripts aplicados (control de versiones de la base) |
 | `rol` | Los 6 roles: cliente, administrador, operador, oficinista, limpieza, lavandería |
-| `permiso` | Los 24 permisos (acciones) del sistema |
+| `permiso` | Los 25 permisos (acciones) del sistema |
 | `rol_permiso` | Qué permisos tiene cada rol |
 | `usuario` | Cuenta de acceso: correo, hash de contraseña (puede ser NULL), rol, intentos fallidos, bloqueo |
 | `token_refresco` | Hash de cada refresh token, su familia (sesión), expiración y revocación |
@@ -596,6 +606,7 @@ Los permisos están **en tablas** (`permiso`, `rol_permiso`), no escritos dentro
 |---|---|---|---|---|---|---|
 | `ASISTENCIA_REGISTRAR` | ✓ | ✓ |  |  |  |  |
 | `BITACORA_VER` | ✓ |  |  |  |  |  |
+| `CLIENTES_ADMINISTRAR` | ✓ | ✓ |  |  |  |  |
 | `CLIENTES_GESTIONAR` | ✓ | ✓ | ✓ |  |  |  |
 | `CONTENIDO_WEB_GESTIONAR` | ✓ |  |  |  |  |  |
 | `CUPONES_GESTIONAR` | ✓ | ✓ |  |  |  |  |
@@ -618,7 +629,7 @@ Los permisos están **en tablas** (`permiso`, `rol_permiso`), no escritos dentro
 | `RESERVACIONES_GESTIONAR` | ✓ | ✓ | ✓ |  |  |  |
 | `RESERVAR` |  |  |  |  |  | ✓ |
 | `USUARIOS_GESTIONAR` | ✓ |  |  |  |  |  |
-| **Total** | 23 | 12 | 7 | 4 | 2 | 1 |
+| **Total** | 24 | 13 | 7 | 4 | 2 | 1 |
 
 Reglas adicionales que no son permisos:
 
@@ -626,6 +637,7 @@ Reglas adicionales que no son permisos:
 - **Reportes consolidados** (los 4 hoteles juntos, `p_id_hotel = NULL`): solo el administrador.
 - **Cupones de cadena** (sin hotel): solo el administrador; el oficinista crea cupones de su hotel.
 - **El cliente** solo ve y opera sus propias reservaciones, pagos y perfil.
+- **Clientes en toda la cadena:** con `CLIENTES_GESTIONAR` se ven y editan los clientes de los 4 hoteles (un huésped puede llegar a cualquiera). Cambiar el documento o activar/desactivar exige además `CLIENTES_ADMINISTRAR`.
 - Nadie puede cambiarse su propio rol ni desactivarse a sí mismo.
 
 ---
@@ -653,6 +665,9 @@ Las reglas completas acordadas con el cliente están en el documento de reglas d
 - Entrada desde hoy; mínimo una noche; check-in a cualquier hora del día de entrada (o después, mientras no se marque no presentado); check-out a las 11:00 (`hora_checkout`).
 - Origen: `web`, `movil` o `recepcion`.
 - Sin pago en 15 minutos (`minutos_bloqueo_pago`) la reservación expira y libera la habitación.
+- **Límites** (`interno.sp_reservaciones_validar_fechas`): máximo **30 noches** (`HH422 demasiadas_noches`) y entrada a máximo **365 días** de hoy (`HH422 fecha_muy_lejana`).
+- **Máximo 2 reservaciones pendientes de pago** por cliente con origen `web` o `movil` (`HH409 demasiadas_pendientes`). Recepción no tiene este límite. Se cuenta con un advisory lock por cliente, así que dos peticiones simultáneas no lo pueden saltar.
+- **Reasignar habitación con el huésped ya hospedado** (`en_estancia`): la nueva debe estar `disponible` hoy y pasa a `ocupada`; la que deja pasa a `limpieza` con su tarea de limpieza.
 
 ### Cancelaciones y no presentado
 
@@ -695,6 +710,7 @@ Las reglas completas acordadas con el cliente están en el documento de reglas d
 - El check-out crea automáticamente una tarea de limpieza por habitación.
 - Completar la limpieza deja la habitación disponible, o en mantenimiento si tiene un bloqueo hoy.
 - Bloquear una habitación por mantenimiento la saca de la venta por fechas; resolver el reporte libera sus bloqueos.
+- Cuando un bloqueo termina, la tarea de las 00:05 devuelve la habitación a `disponible` sola, sin que nadie tenga que resolver el reporte.
 
 ### Contenido web
 
@@ -763,12 +779,12 @@ Todos los stored procedures con sesión reciben primero `p_id_usuario_actor` (en
 | `sp_reservaciones_expirar_pendientes` | Solo la API (sin usuario) | Vence las reservaciones sin pago a tiempo: libera habitaciones, devuelve cupones y marca expirados sus cobros pendientes. La API lo ejecuta cada minuto. | — | integer |
 | `sp_reservaciones_consultar_disponibilidad` | Público (sin sesión) | Por tipo: habitaciones libres, noches y precio de la estancia (con tarifas especiales). | `p_id_hotel`, `p_fecha_entrada`, `p_fecha_salida`, `p_huespedes` | tabla: id_tipo_habitacion, nombre, descripcion, capacidad_maxima, habitaciones_disponibles, noches, precio_estancia, precio_noche_minimo, precio_noche_maximo |
 | `sp_reservaciones_listar_habitaciones_libres` | Público (sin sesión) | Números de habitación libres de un tipo, para que el cliente escoja. | `p_id_hotel`, `p_id_tipo_habitacion`, `p_fecha_entrada`, `p_fecha_salida` | tabla: id_habitacion, numero, piso |
-| `sp_reservaciones_crear` | RESERVAR o RESERVACIONES_GESTIONAR | Crea la reservación: asigna o valida habitaciones, congela precios, aplica cupón, calcula IVA y anticipo. Idempotente por llave. | `p_id_usuario_actor`, `p_id_hotel`, `p_fecha_entrada`, `p_fecha_salida`, `p_habitaciones`, `p_codigo_cupon`, `p_origen`, `p_llave_idempotencia`, `p_id_cliente` (opcional) | tabla: id_reservacion, codigo, estado, subtotal, descuento, total, base_imponible, iva, monto_anticipo, expira_en, ya_existia |
+| `sp_reservaciones_crear` | RESERVAR o RESERVACIONES_GESTIONAR | Crea la reservación: asigna o valida habitaciones, congela precios, aplica cupón, calcula IVA y anticipo. Idempotente por llave. Máximo 30 noches, 365 días de anticipación y 2 pendientes en línea. | `p_id_usuario_actor`, `p_id_hotel`, `p_fecha_entrada`, `p_fecha_salida`, `p_habitaciones`, `p_codigo_cupon`, `p_origen`, `p_llave_idempotencia`, `p_id_cliente` (opcional) | tabla: id_reservacion, codigo, estado, subtotal, descuento, total, base_imponible, iva, monto_anticipo, expira_en, ya_existia |
 | `sp_reservaciones_obtener` | RESERVAR (propia) o RESERVACIONES_GESTIONAR | Detalle con habitaciones, precio por noche e historial de estados (este último solo para el personal). | `p_id_usuario_actor`, `p_id_reservacion` | tabla: id_reservacion, codigo, id_hotel, hotel, id_cliente, cliente, fecha_entrada, fecha_salida, noches, estado, origen, subtotal, descuento, total, base_imponible, iva, monto_anticipo, codigo_cupon, expira_en, creado_en, habitaciones, historial |
 | `sp_reservaciones_listar_mias` | RESERVAR | Historial del cliente en los 4 hoteles, paginado. | `p_id_usuario_actor`, `p_pagina`, `p_tamano` | tabla: id_reservacion, codigo, hotel, fecha_entrada, fecha_salida, estado, total, monto_anticipo, habitaciones, expira_en, total_registros |
 | `sp_reservaciones_listar` | RESERVACIONES_GESTIONAR | Listado paginado del panel con filtros, búsqueda y orden. | `p_id_usuario_actor`, `p_id_hotel`, `p_estado`, `p_id_cliente`, `p_fecha_desde`, `p_fecha_hasta`, `p_busqueda`, `p_pagina`, `p_tamano`, `p_orden`, `p_direccion` | tabla: id_reservacion, codigo, id_cliente, cliente, fecha_entrada, fecha_salida, estado, origen, total, monto_anticipo, habitaciones, creado_en, total_registros |
 | `sp_reservaciones_cancelar` | RESERVAR (propia) o RESERVACIONES_GESTIONAR | Cancela una reservación pendiente o confirmada. Devuelve anticipo pagado y reembolso sugerido según la política del hotel. | `p_id_usuario_actor`, `p_id_reservacion`, `p_motivo` | tabla: id_reservacion, estado, anticipo_pagado, reembolso_sugerido |
-| `sp_reservaciones_reasignar_habitacion` | RESERVACIONES_GESTIONAR | Cambia una habitación por otra libre del mismo tipo. | `p_id_usuario_actor`, `p_id_reservacion_habitacion`, `p_id_habitacion_nueva`, `p_motivo` | void |
+| `sp_reservaciones_reasignar_habitacion` | RESERVACIONES_GESTIONAR | Cambia una habitación por otra libre del mismo tipo. Si el huésped ya está hospedado, la nueva pasa a ocupada y la anterior a limpieza. | `p_id_usuario_actor`, `p_id_reservacion_habitacion`, `p_id_habitacion_nueva`, `p_motivo` | void |
 
 ### `024_sp_pagos.sql` — Pagos y reembolsos
 
@@ -795,9 +811,9 @@ Todos los stored procedures con sesión reciben primero `p_id_usuario_actor` (en
 |---|---|---|---|---|
 | `sp_clientes_registrar_en_recepcion` | CLIENTES_GESTIONAR | Registra un cliente con o sin cuenta (con correo: cuenta sin contraseña). | `p_id_usuario_actor`, `p_nombres`, `p_apellidos`, `p_telefono`, `p_tipo_documento`, `p_numero_documento`, `p_pais`, `p_correo` | tabla: id_cliente, id_usuario |
 | `sp_clientes_crear_cuenta` | CLIENTES_GESTIONAR | Le crea cuenta (sin contraseña) a un cliente que no tenía. | `p_id_usuario_actor`, `p_id_cliente`, `p_correo` | bigint |
-| `sp_clientes_actualizar` | CLIENTES_GESTIONAR | Edición por el personal, incluido el documento. | `p_id_usuario_actor`, `p_id_cliente`, `p_nombres`, `p_apellidos`, `p_telefono`, `p_tipo_documento`, `p_numero_documento`, `p_pais` | void |
+| `sp_clientes_actualizar` | CLIENTES_GESTIONAR (documento: CLIENTES_ADMINISTRAR) | Edición por el personal. Cambiar el tipo o número de documento exige `CLIENTES_ADMINISTRAR`. | `p_id_usuario_actor`, `p_id_cliente`, `p_nombres`, `p_apellidos`, `p_telefono`, `p_tipo_documento`, `p_numero_documento`, `p_pais` | void |
 | `sp_clientes_actualizar_mi_perfil` | RESERVAR | El cliente edita su nombre, teléfono y país (no el documento). | `p_id_usuario_actor`, `p_nombres`, `p_apellidos`, `p_telefono`, `p_pais` | void |
-| `sp_clientes_cambiar_activo` | CLIENTES_GESTIONAR | Activa o desactiva cliente y cuenta. No con reservaciones activas. | `p_id_usuario_actor`, `p_id_cliente`, `p_activo` | void |
+| `sp_clientes_cambiar_activo` | CLIENTES_ADMINISTRAR | Activa o desactiva cliente y cuenta. No con reservaciones activas. | `p_id_usuario_actor`, `p_id_cliente`, `p_activo` | void |
 | `sp_clientes_obtener` | CLIENTES_GESTIONAR o RESERVAR (propio) | Datos y estadísticas: estancias, noches, total pagado, cancelaciones, no presentaciones. | `p_id_usuario_actor`, `p_id_cliente` | tabla: id_cliente, nombres, apellidos, telefono, tipo_documento, numero_documento, pais, correo, tiene_contrasena, activo, creado_en, estancias, noches, total_pagado, cancelaciones, no_presentaciones, ultima_estancia |
 | `sp_clientes_listar` | CLIENTES_GESTIONAR | Listado paginado con estadísticas; orden por nombre, registro, estancias o total pagado. | `p_id_usuario_actor`, `p_busqueda`, `p_activo`, `p_pagina`, `p_tamano`, `p_orden`, `p_direccion` | tabla: id_cliente, nombre, telefono, tipo_documento, numero_documento, correo, activo, estancias, total_pagado, cancelaciones, no_presentaciones, total_registros |
 
@@ -860,7 +876,7 @@ Todos los stored procedures con sesión reciben primero `p_id_usuario_actor` (en
 | `sp_mantenimiento_bloquear_habitacion` | MANTENIMIENTO_GESTIONAR | Saca una habitación de la venta por fechas. Rechaza si hay reservaciones (dice cuáles). | `p_id_usuario_actor`, `p_id_habitacion`, `p_fecha_inicio`, `p_fecha_fin`, `p_motivo`, `p_id_reporte` | bigint |
 | `sp_mantenimiento_liberar_bloqueo` | MANTENIMIENTO_GESTIONAR | Desactiva un bloqueo. | `p_id_usuario_actor`, `p_id_bloqueo` | void |
 | `sp_mantenimiento_listar_bloqueos` | MANTENIMIENTO_GESTIONAR, RESERVACIONES_GESTIONAR o HABITACIONES_VER | Bloqueos del hotel en un rango. | `p_id_usuario_actor`, `p_id_hotel`, `p_fecha_desde`, `p_fecha_hasta`, `p_incluir_inactivos` | tabla: id_bloqueo_habitacion, id_habitacion, habitacion, fecha_inicio, fecha_fin, motivo, id_reporte_mantenimiento, activo, creado_por |
-| `sp_mantenimiento_sincronizar_estados` | Solo la API (sin usuario) | Pone en mantenimiento las habitaciones con bloqueo que empieza hoy. La API lo ejecuta a las 00:05. | — | integer |
+| `sp_mantenimiento_sincronizar_estados` | Solo la API (sin usuario) | Pone en mantenimiento las habitaciones con bloqueo que empieza hoy y libera las que ya no tienen bloqueo. Devuelve cuántas cambió. La API lo ejecuta a las 00:05. | — | integer |
 
 ### `030_sp_cupones.sql` — Cupones
 
@@ -917,6 +933,7 @@ Todos los stored procedures con sesión reciben primero `p_id_usuario_actor` (en
 | `sp_seguridad_generar_enlace_contrasena` | CLIENTES_GESTIONAR (para clientes) o EMPLEADOS_GESTIONAR (para personal, en sus hoteles) | Guarda el hash de un enlace de un solo uso para un usuario activo sin contraseña. Revoca los enlaces anteriores. Vigencia de 1 a 72 horas. | `p_id_usuario_actor`, `p_id_usuario`, `p_token_hash`, `p_horas_vigencia` (24) | tabla: id_enlace_contrasena, correo, expira_en |
 | `sp_seguridad_validar_enlace_contrasena` | Público (sin sesión) | Indica si el enlace sirve (no usado, no revocado, no vencido, usuario activo). Vacío si no. | `p_token_hash` | tabla: correo, nombres, tipo, expira_en |
 | `sp_seguridad_usar_enlace_contrasena` | Público (sin sesión) | Guarda el hash de la contraseña, marca el enlace como usado, desbloquea la cuenta y cierra sus sesiones. | `p_token_hash`, `p_contrasena_hash` | bigint (id_usuario) |
+| `sp_seguridad_depurar_vencidos` | Solo la API (sin usuario) | Borra de `token_refresco` y `enlace_contrasena` lo vencido, revocado o usado hace más de 30 días. No toca `evento_pasarela`. La API lo ejecuta a las 03:00. | — | tabla: tokens_borrados, enlaces_borrados |
 
 ### Rutinas internas
 
@@ -952,7 +969,7 @@ Están en el esquema `interno`; la API no tiene acceso. Las usan los stored proc
 | `sp_mantenimiento_estado_libre` | 029 | Estado al liberar una habitación: disponible o en mantenimiento. |
 | `sp_limpieza_tarea` | 029 | Obtiene y bloquea una tarea validando el hotel. |
 | `sp_cupones_validar_alcance` | 030 | Valida hotel / tipo del cupón según quien lo crea. |
-| `sp_contenido_validar_url` | 031 | URL https:// o ruta que empieza con /. |
+| `sp_contenido_validar_url` | 031 | URL `https://` sin espacios, o ruta que empieza con `/` (no `//`); máximo 500 caracteres. |
 | `sp_contenido_hotel_por_slug` | 031 | Id del hotel a partir del slug. |
 | `sp_reportes_validar` | 032 | Permiso, hotel o consolidado (solo administrador) y periodo válido. |
 
@@ -1092,7 +1109,7 @@ Tiempos con los datos de prueba:
 |---|---|---|
 | Política de cancelación (horas límite, % de reembolso) | `hotel_configuracion` con `sp_hoteles_actualizar_configuracion` | NULL: el reembolso lo decide el personal |
 | ¿El no presentado pierde el anticipo? | `hotel_configuracion.no_presentacion_pierde_anticipo` | NULL |
-| Pasarela: BAC o VisaNet | API (adaptador) + valor de `pago.pasarela` | Pasarela `simulada` |
+| Pasarela: BAC o VisaNet | API (adaptador) + valor de `pago.pasarela` | Desarrollo: `simulada`. Producción: `PASARELA=ninguna` (anticipo en el hotel) |
 | Servicio de correo (definir contraseña, olvidé mi contraseña) | API | El personal genera un enlace de un solo uso (`034`) y se lo comparte a la persona |
 | Nombres y direcciones reales de las sedes 2–4 | `sp_hoteles_actualizar` | Datos provisionales |
 | Precios reales por hotel y tipo | `sp_habitaciones_cambiar_precio_base` | Q85 / Q150 / Q300 de prueba en los 4 hoteles |
@@ -1105,9 +1122,20 @@ Ninguno de estos pendientes requiere cambiar la estructura de la base.
 ## 16. Cómo agregar o cambiar un script
 
 1. **Nunca editar un script ya aplicado en producción.** Crear uno nuevo con el siguiente número del rango que corresponda (estructura `015`–`019`, stored procedures `035`–`039`).
-2. Seguir la plantilla de un stored procedure:
+2. **Empezar el script con el bloque que cambia a `horiani_owner`** y terminarlo con `RESET ROLE;` (ver la plantilla). Así lo que se cree queda a nombre de `horiani_owner`, igual que el resto; si no, quedaría del superusuario y fallaría la prueba `test_nada_nuestro_es_del_superusuario`.
+   - **Por qué es un bloque con `IF` y no solo `SET ROLE`:** en una base ya creada (producción) `horiani_owner` existe y puede crear objetos, así que el script cambia a ese rol. En una base nueva (`docker compose down -v`) los scripts `035`–`039` corren **antes** que `080`, cuando el rol todavía no existe: el script corre como `POSTGRES_USER` y `080_propietario.sql` pasa todo a `horiani_owner` al final.
+3. Seguir la plantilla de un stored procedure:
 
 ```sql
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'horiani_owner')
+       AND has_schema_privilege('horiani_owner', 'public', 'CREATE') THEN
+        SET ROLE horiani_owner;
+    END IF;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION sp_modulo_accion(
     p_id_usuario_actor BIGINT,
     p_id_hotel         BIGINT,
@@ -1134,12 +1162,16 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION sp_modulo_accion(BIGINT, BIGINT, VARCHAR) TO horiani_api;
+
+INSERT INTO version_esquema (script) VALUES ('035_nombre.sql');
+RESET ROLE;
 ```
 
-3. Si necesita un permiso nuevo: insertarlo en `permiso` y asignarlo en `rol_permiso` en el mismo script.
-4. Terminar el script con `INSERT INTO version_esquema (script) VALUES ('0NN_nombre.sql');`.
-5. En desarrollo: `docker compose down -v && docker compose up -d` y revisar los logs. En producción: ejecutar solo el script nuevo con `psql -v ON_ERROR_STOP=1 -f`.
-6. Actualizar este README (catálogo, diccionario y, si aplica, reglas).
+4. Si necesita un permiso nuevo: insertarlo en `permiso` y asignarlo en `rol_permiso` en el mismo script.
+5. Terminar el script con `INSERT INTO version_esquema (script) VALUES ('0NN_nombre.sql');` antes del `RESET ROLE`.
+6. En desarrollo: `docker compose down -v && docker compose up -d` y revisar los logs. En producción: ejecutar solo el script nuevo con `psql -v ON_ERROR_STOP=1 -f`.
+7. Correr `uv run pytest` en `apps/api`.
+8. Actualizar este README (catálogo, diccionario y, si aplica, reglas).
 
 ---
 

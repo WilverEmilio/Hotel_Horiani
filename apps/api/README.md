@@ -10,6 +10,7 @@ La API **no tiene lógica de datos propia ni ORM**: valida lo que llega, identif
 | Prefijo de las rutas | `/api/v1` |
 | Documentación interactiva | <http://localhost:8000/docs> (solo fuera de producción) |
 | Rutas | 132 en 15 módulos |
+| Pruebas automáticas | 41, en `apps/api/tests` ([sección 16](#16-pruebas-automáticas)) |
 | Instalación | [README raíz, sección 7](../../README.md#7-instalación-paso-a-paso) |
 
 ---
@@ -31,7 +32,9 @@ La API **no tiene lógica de datos propia ni ORM**: valida lo que llega, identif
 13. [Cómo agregar un módulo nuevo](#13-cómo-agregar-un-módulo-nuevo)
 14. [Semillas: usuarios de prueba y administrador](#14-semillas-usuarios-de-prueba-y-administrador)
 15. [Decisiones técnicas](#15-decisiones-técnicas)
-16. [Pendientes](#16-pendientes)
+16. [Pruebas automáticas](#16-pruebas-automáticas)
+17. [Protección contra abuso](#17-protección-contra-abuso)
+18. [Pendientes](#18-pendientes)
 
 ---
 
@@ -45,8 +48,12 @@ Todos se ejecutan **desde `apps/api`**, con la base de datos encendida (`docker 
 | Arrancar en desarrollo (se reinicia sola al guardar un archivo) | `uv run fastapi dev app/main.py` |
 | Arrancar sin recarga automática (producción) | `uv run fastapi run app/main.py` |
 | Usar otro puerto | `uv run fastapi dev app/main.py --port 8001` |
-| Revisar el código con Ruff | `uv run ruff check app` |
-| Corregir automáticamente lo que Ruff pueda (por ejemplo, el orden de los imports) | `uv run ruff check app --fix` |
+| Revisar el código con Ruff | `uv run ruff check app tests` |
+| Corregir automáticamente lo que Ruff pueda (por ejemplo, el orden de los imports) | `uv run ruff check app tests --fix` |
+| Correr las pruebas automáticas | `uv run pytest` |
+| Ver el nombre de cada prueba | `uv run pytest -v` |
+| Correr un solo archivo de pruebas | `uv run pytest tests/test_permisos.py` |
+| Parar en la primera prueba que falle | `uv run pytest -x` |
 | Agregar una librería | `uv add nombre-libreria` (o `uv add --dev nombre` si solo es para desarrollo) |
 | Crear el administrador de producción | `uv run python -m app.semillas.administrador correo@dominio.com` |
 
@@ -67,7 +74,7 @@ Definidas en `pyproject.toml`. Las versiones exactas están en `uv.lock`, que se
 | `pyjwt` | Firmar y verificar los access tokens (JWT) |
 | `apscheduler` | Tareas programadas dentro de la API |
 | `ruff` (desarrollo) | Revisión de estilo y errores |
-| `pytest`, `pytest-asyncio`, `httpx` (desarrollo) | Pruebas automáticas (ver [pendientes](#16-pendientes)) |
+| `pytest`, `pytest-asyncio`, `httpx` (desarrollo) | Pruebas automáticas ([sección 16](#16-pruebas-automáticas)) |
 
 ---
 
@@ -78,6 +85,7 @@ apps/api/
 ├── pyproject.toml              # dependencias y configuración de Ruff
 ├── uv.lock                     # versiones exactas
 ├── .python-version             # 3.12
+├── tests/                      # pruebas automáticas (sección 16)
 └── app/
     ├── main.py                 # punto de entrada: ciclo de vida (abrir base, semillas, tareas)
     ├── aplicacion.py           # arma FastAPI: CORS, manejo de errores, middleware, rutas, /health
@@ -88,7 +96,7 @@ apps/api/
     │   ├── base_de_datos/      #   ejecutar_procedimiento: la ÚNICA forma de llamar a la base
     │   ├── errores/            #   ErrorAplicacion y traducción de errores de PostgreSQL
     │   ├── esquemas/           #   tipos y esquemas base reutilizables (comunes.py)
-    │   ├── middleware/         #   autenticación, IP de la petición, manejo de errores
+    │   ├── middleware/         #   autenticación, IP y encabezados, límite de peticiones, manejo de errores
     │   └── utilidades/         #   camelCase, respuestas, contraseñas, tokens, encabezados
     ├── modulos/                # un módulo por área del negocio
     │   ├── autenticacion/
@@ -181,13 +189,14 @@ sequenceDiagram
 | `base_de_datos/ejecutar_procedimiento.py` | La **única** forma de llamar a la base. `filas()` (varias filas), `fila()` (una o `None`), `valor()` (un solo valor) y `procedimiento()` (sin resultado). Valida que el nombre sea `sp_…`, arma `SELECT * FROM "sp_x"(%s, %s…)` con parámetros (nunca concatena valores), abre una transacción por llamada, guarda la IP para la bitácora (`set_config('horiani.ip', …)`) y reintenta una vez si hay un interbloqueo. `ejecutar.json(valor)` manda un dict o una lista como JSONB |
 | `errores/error_aplicacion.py` | `ErrorAplicacion(mensaje, codigo, estado_http, detalles, encabezados)`: el error que entienden los manejadores |
 | `errores/catalogo_errores.py` | Traduce los errores de PostgreSQL a HTTP (sección 7) |
-| `esquemas/comunes.py` | `EsquemaBase` (camelCase, rechaza campos desconocidos), `EsquemaConsulta` y `ConsultaPaginada` para query strings, y tipos reutilizables: `Correo`, `Texto`, `TextoCorto`, `TextoOpcional`, `Contrasena`, `Monto`, `MontoCero`, `Cantidad`, `CantidadCero`, `Porcentaje`, `Direccion`; y esquemas como `CambiarEstadoEsquema`, `OrdenIdsEsquema`, `MotivoEsquema`, `ObservacionEsquema` |
+| `esquemas/comunes.py` | `EsquemaBase` (camelCase, rechaza campos desconocidos), `EsquemaConsulta` y `ConsultaPaginada` para query strings, y tipos reutilizables: `Correo`, `Texto`, `TextoCorto`, `TextoOpcional`, `Contrasena`, `Nombre`, `Telefono`, `Documento`, `Pais`, `Monto`, `MontoCero`, `Cantidad`, `CantidadCero`, `Porcentaje`, `Direccion`; y esquemas como `CambiarEstadoEsquema`, `OrdenIdsEsquema`, `MotivoEsquema`, `ObservacionEsquema` |
 | `middleware/autenticacion.py` | `ActorDep`: lee el `Authorization: Bearer` y entrega `Actor(id_usuario, rol)`. Sin token o con token vencido → 401 `no_autenticado` |
-| `middleware/contexto.py` | Guarda la IP de cada petición (para la bitácora) y agrega `X-Content-Type-Options: nosniff` |
+| `middleware/contexto.py` | Rechaza cuerpos de más de 1 MiB (413), guarda la IP de cada petición (para la bitácora) y agrega los encabezados de seguridad (sección 17) |
+| `middleware/limite_peticiones.py` | Límite de peticiones en memoria (ventana deslizante). `limite_por_ip(nombre, maximo, segundos)` se pone como dependencia de una ruta; `verificar_limite(clave, …)` se llama desde un servicio (por ejemplo, por correo). Al pasarse: 429 con `Retry-After` |
 | `middleware/manejo_errores.py` | Convierte cualquier error en `{codigo, mensaje, detalles}` |
 | `utilidades/mapeo.py` | `a_camel()` y `a_snake()`: convierten las claves de los diccionarios |
 | `utilidades/respuesta.py` | `respuesta(mensaje, datos, conservar)` y `paginar(filas, pagina, tamano)` |
-| `utilidades/contrasena.py` | `hashear_contrasena()` y `verificar_contrasena()` con Argon2id, en un hilo aparte para no bloquear la API |
+| `utilidades/contrasena.py` | `hashear_contrasena()` y `verificar_contrasena()` con Argon2id, en un hilo aparte para no bloquear la API, y máximo 4 cálculos a la vez |
 | `utilidades/tokens.py` | Crear y leer access tokens JWT, generar refresh tokens y su hash SHA-256 |
 | `utilidades/encabezado.py` | `ClienteDep` (`X-Cliente: web/movil`) y `LlaveDep` (`Idempotency-Key`) |
 
@@ -276,10 +285,10 @@ Cuando los datos no tienen la forma correcta, la API responde **antes de llegar 
 
 | Origen | HTTP | `codigo` |
 |---|---|---|
-| Stored procedure con SQLSTATE `HH401`, `HH403`, `HH404`, `HH409`, `HH422`, `HH423` | El número después de `HH` | El que manda el SP en `DETAIL` (por ejemplo `habitacion_no_disponible`, `sin_permiso`) |
-| Restricción `CHECK` (23514) | 422 | Nombre de la restricción, por ejemplo `ck_turno_horas` |
+| Stored procedure con SQLSTATE `HH401`, `HH403`, `HH404`, `HH409`, `HH422`, `HH423` | El número después de `HH` | El que manda el SP en `DETAIL` (por ejemplo `habitacion_no_disponible`, `sin_permiso`). Si parece el nombre de una restricción (`ck_`, `uq_`, `ex_`, `fk_`, `pk_`), sale `dato_invalido` |
+| Restricción `CHECK` (23514) | 422 | `dato_invalido` (el nombre de la restricción solo queda en el log) |
 | Duplicado (23505) | 409 | `registro_duplicado` |
-| Fechas que se cruzan (23P01) | 409 | Nombre de la restricción |
+| Fechas que se cruzan (23P01) | 409 | `conflicto_de_fechas` |
 | Interbloqueo o serialización (40P01, 40001), después de reintentar una vez | 409 | `reintentar` |
 | Valor con formato inválido (22P02, 22007, 22008, 22003, 22001) | 400 | `valor_invalido`, `fecha_invalida`, `valor_fuera_de_rango`, `texto_muy_largo` |
 | Cualquier otro | 500 | `error_interno` (el detalle solo queda en el log del servidor) |
@@ -292,9 +301,22 @@ Cuando los datos no tienen la forma correcta, la API responde **antes de llegar 
 | Refresh token inválido o reutilizado | 401 | `sesion_invalida` o `sesion_reutilizada` |
 | Correo o contraseña incorrectos | 401 | `credenciales_invalidas` |
 | Cuenta desactivada | 401 | `cuenta_inactiva` |
-| Cuenta bloqueada por intentos fallidos | 423 | `cuenta_bloqueada` |
+| Cuenta bloqueada por intentos fallidos (solo con la contraseña correcta) | 423 | `cuenta_bloqueada` |
+| Registro con un correo que ya tiene cuenta de recepción | 409 | `registro_no_disponible` |
+| Demasiadas peticiones | 429 | `demasiadas_solicitudes` (con encabezado `Retry-After`) |
+| Cuerpo de más de 1 MiB | 413 | `solicitud_muy_grande` |
+| Anticipo en línea con `PASARELA=ninguna` | 409 | `pago_en_linea_no_disponible` |
 | Ruta que no existe | 404 | `no_encontrado` |
 | Método no permitido | 405 | `metodo_no_permitido` |
+
+### Códigos de negocio agregados en la auditoría
+
+| `codigo` | HTTP | Cuándo |
+|---|---|---|
+| `demasiadas_noches` | 422 | Reservación de más de 30 noches |
+| `fecha_muy_lejana` | 422 | Entrada a más de 365 días de hoy |
+| `demasiadas_pendientes` | 409 | El cliente ya tiene 2 reservaciones en línea sin pagar |
+| `llave_reutilizada` | 409 | La misma `Idempotency-Key` se usó para otro pago (otra reservación, otro monto u otra persona) |
 
 ---
 
@@ -328,8 +350,8 @@ sequenceDiagram
 
 - **Rotación:** cada `renovar` invalida el refresh token usado y entrega uno nuevo.
 - **Reutilización = robo:** si alguien usa un refresh token ya usado, la base **cierra todas las sesiones** de ese usuario. Por eso el frontend debe hacer **una sola renovación a la vez**.
-- **Bloqueo:** 5 contraseñas incorrectas seguidas bloquean la cuenta 15 minutos (423).
-- **Mismo mensaje** para un correo que no existe y para una contraseña incorrecta, para no revelar qué correos están registrados. Además se calcula un hash falso, para que las dos respuestas tarden lo mismo.
+- **Bloqueo:** 5 contraseñas incorrectas seguidas bloquean la cuenta 15 minutos. El 423 `cuenta_bloqueada` y el 401 `cuenta_inactiva` **solo se devuelven si la contraseña es correcta**.
+- **Mismo mensaje** (401 `credenciales_invalidas`) para un correo que no existe, una contraseña incorrecta y una cuenta bloqueada con contraseña incorrecta, para no revelar qué correos están registrados. Además se calcula un hash falso, para que las respuestas tarden lo mismo.
 - **Cambiar la contraseña** o **cambiar el rol** cierra todas las sesiones del usuario.
 
 ### Web y móvil
@@ -341,13 +363,21 @@ Se envía el encabezado `X-Cliente`:
 | `web` (o sin encabezado) | Se guarda en una cookie `HttpOnly` que JavaScript no puede leer. La web llama a `/auth/renovar` sin cuerpo |
 | `movil` | Viene en `datos.refreshToken`. La app lo guarda (en SecureStore) y lo manda en el cuerpo: `{"refreshToken": "..."}` |
 
+**Regla del canal:** el refresh token **sale por el mismo camino por el que llegó**.
+- Al iniciar sesión se entrega en el cuerpo solo si llega `X-Cliente: movil` **y no hay encabezado `Origin`** (un navegador siempre manda `Origin`; la app nativa no). Si no, va en la cookie.
+- Al renovar: si llegó en la cookie, el nuevo va en la cookie; si llegó en el cuerpo, el nuevo va en el cuerpo.
+
+Así, un script inyectado en la web no puede pedir `X-Cliente: movil` para sacar el token de la cookie.
+
 ### Enlace para definir contraseña
 
 Los clientes registrados en recepción y los empleados creados sin contraseña no pueden entrar. Mientras no haya servicio de correo:
 
-1. El personal llama a `POST /usuarios/{idUsuario}/enlace-contrasena`. La respuesta trae una URL como `URL_WEB/definir-contrasena?token=…`, válida 24 horas y de **un solo uso**.
+1. El personal llama a `POST /usuarios/{idUsuario}/enlace-contrasena`. La respuesta trae una URL como `URL_WEB/definir-contrasena#token=…`, válida 24 horas y de **un solo uso**.
 2. Se la comparte a la persona (WhatsApp, impreso…).
-3. La web valida el token con `GET /auth/enlace-contrasena/{token}` y lo usa con `POST /auth/enlace-contrasena`.
+3. La web lee el token de `location.hash`, lo valida con `POST /auth/enlace-contrasena/validar` `{"token": "…"}` y lo usa con `POST /auth/enlace-contrasena`.
+
+El token va después de `#` y en el **cuerpo** (nunca en la URL de la API): lo que va después de `#` no se envía al servidor, así que no queda en logs de proxies ni en el historial de nadie.
 
 La base solo guarda el hash del token. Generar un enlace nuevo invalida el anterior.
 
@@ -393,7 +423,7 @@ La lista completa, con los campos de cada ruta y la opción de probarlas, está 
 | POST | `/auth/cerrar-sesion` 🔓 | Cerrar la sesión de este dispositivo |
 | POST | `/auth/cerrar-todas` | Cerrar todas las sesiones del usuario |
 | PUT | `/auth/contrasena` | Cambiar la contraseña |
-| GET | `/auth/enlace-contrasena/{token}` 🔓 | Validar un enlace para definir contraseña |
+| POST | `/auth/enlace-contrasena/validar` 🔓 | Validar un enlace para definir contraseña (token en el cuerpo) |
 | POST | `/auth/enlace-contrasena` 🔓 | Definir la contraseña con el enlace |
 | GET | `/roles` | Roles con sus permisos |
 | PATCH | `/usuarios/{id}/estado` | Activar o desactivar un usuario |
@@ -547,6 +577,15 @@ sequenceDiagram
 - Un aviso repetido devuelve `duplicado`, y uno que llega cuando la reservación ya expiró queda `anulado` (para reembolsarlo).
 - **Pasarela simulada:** `GET /pasarela-simulada/pagar` muestra una página con los botones *Aprobar* y *Rechazar*, y envía el aviso firmado por el mismo camino que una pasarela real. Solo se registra fuera de producción.
 
+### Modos de `PASARELA`
+
+| Valor | Para qué | Qué pasa con el anticipo en línea |
+|---|---|---|
+| `simulada` | Desarrollo y pruebas. **No arranca en producción** | Se paga en la página de prueba |
+| `ninguna` | Producción mientras no haya BAC o VisaNet | `POST …/pagos/anticipo` responde 409 `pago_en_linea_no_disponible`. La reservación en línea queda pendiente y el anticipo se cobra en el hotel con `POST …/pagos` |
+
+Fuera de desarrollo, `PASARELA_SECRETO_WEBHOOK` es obligatorio (salvo con `ninguna`): sin él, nadie podría verificar la firma de los avisos.
+
 ### Agregar BAC o VisaNet
 
 El contrato está en `modulos/pagos/tipos/pasarela_tipo.py` (`Pasarela`, con `crear_cobro()` y `verificar_aviso()`):
@@ -567,7 +606,8 @@ Están en `app/job/tareas_programadas.py`, con APScheduler. Se inician en el cic
 | Tarea | Cuándo | Stored procedure | Qué hace |
 |---|---|---|---|
 | `expirar_reservaciones` | Cada minuto | `sp_reservaciones_expirar_pendientes` | Pasa a `expirada` las reservaciones sin anticipo cuyo plazo venció, y libera sus habitaciones |
-| `sincronizar_mantenimiento` | Todos los días a las 00:05 (Guatemala) | `sp_mantenimiento_sincronizar_estados` | Pone en `en_mantenimiento` las habitaciones cuyo bloqueo empieza ese día |
+| `sincronizar_mantenimiento` | Todos los días a las 00:05 (Guatemala) | `sp_mantenimiento_sincronizar_estados` | Pone en `en_mantenimiento` las habitaciones cuyo bloqueo empieza ese día, y devuelve a `disponible` las que terminaron su bloqueo |
+| `depurar_sesiones` | Todos los días a las 03:00 (Guatemala) | `sp_seguridad_depurar_vencidos` | Borra refresh tokens y enlaces de contraseña vencidos, revocados o usados hace más de 30 días |
 
 - Si una tarea falla, se escribe el error en el log y el reloj sigue funcionando.
 - `coalesce=True` y `max_instances=1`: nunca corren dos a la vez ni se acumulan ejecuciones atrasadas.
@@ -714,7 +754,8 @@ uv run python -m app.semillas.administrador admin@dominio-del-hotel.com
 | **Pydantic para validar** (equivalente a Zod) | Los errores salen antes de llegar a la base, con el campo exacto y en español |
 | **camelCase hacia afuera, snake_case adentro** | Cada lado usa la convención de su lenguaje |
 | **Argon2id en un hilo aparte** | Es el algoritmo recomendado para contraseñas. Es lento a propósito, así que se calcula fuera del hilo principal para no frenar a los demás usuarios |
-| **Refresh token en cookie HttpOnly (web) o en el cuerpo (móvil)** | En la web, JavaScript no puede leer la cookie (protege contra XSS). La app móvil no tiene cookies y lo guarda en SecureStore |
+| **Refresh token en cookie HttpOnly (web) o en el cuerpo (móvil)** | En la web, JavaScript no puede leer la cookie (protege contra XSS). La app móvil no tiene cookies y lo guarda en SecureStore. Sale por el mismo canal por el que llegó |
+| **Límite de peticiones en memoria** | Hay una sola copia de la API; no hace falta Redis. Si hubiera varias, el límite se pone en el proxy |
 | **Rutas en español con `/api/v1`** | Mismo idioma que el dominio. El `v1` permite cambiar la API en el futuro sin romper la app móvil instalada |
 | **Pasarela detrás de un contrato (`Protocol`)** | Mientras el cliente decide entre BAC y VisaNet se trabaja con la simulada. Cambiarla no toca rutas ni la base |
 | **APScheduler dentro de la API** | La imagen de PostgreSQL no trae `pg_cron`, y así no hace falta otro servicio |
@@ -723,11 +764,70 @@ uv run python -m app.semillas.administrador admin@dominio-del-hotel.com
 
 ---
 
-## 16. Pendientes
+## 16. Pruebas automáticas
+
+Son pruebas de integración: llaman a la API de verdad (con `TestClient`, sin levantar el servidor) contra la base de datos de desarrollo con los datos de prueba.
+
+**Antes de correrlas:**
+1. La base encendida: `docker compose up -d` en la raíz.
+2. En el `.env`: `CARGAR_DATOS_PRUEBA=true` y `CONTRASENA_DATOS_PRUEBA` con un valor (las pruebas inician sesión con ella).
+3. No hace falta tener la API arrancada.
+
+```
+uv run pytest
+```
+
+| Archivo | Qué revisa |
+|---|---|
+| `conftest.py` | Prepara el cliente HTTP, inicia sesión con los usuarios de prueba y reinicia el límite de peticiones antes y después de cada prueba |
+| `test_autenticacion.py` (7) | 401 sin token o con token inventado, inicio de sesión, mismo mensaje para contraseña incorrecta y correo inexistente, límite por IP, rotación y reutilización del refresh token, la cookie nunca sale en el cuerpo |
+| `test_permisos.py` (17) | Cada rol recibe 403 en lo que no le toca y 200 en lo que sí |
+| `test_recursos_ajenos.py` (5) | Un cliente no ve ni toca reservaciones ni datos de otro; recepción de otro hotel no ve la reservación |
+| `test_reservaciones.py` (7) | Máximo 30 noches y 365 días, `Idempotency-Key`, máximo 2 pendientes, pago con la pasarela simulada, aviso sin firma rechazado, ciclo completo en recepción |
+| `test_estructura_bd.py` (5) | Todos los SP públicos validan permisos, la API no toca tablas ni el esquema `interno`, ninguna rutina interna es `SECURITY DEFINER`, nada es del superusuario |
+
+**Las pruebas crean datos** (reservaciones en fechas al azar, que luego cancelan) en la base de desarrollo. No las corra contra producción.
+
+Si falla una, pytest muestra cuál, en qué línea y qué respondió la API. Lo más común: la base apagada (`PoolTimeout`) o `CONTRASENA_DATOS_PRUEBA` distinta a la que tenía la API al arrancar (401 en todas).
+
+---
+
+## 17. Protección contra abuso
+
+| Qué | Límite | Respuesta |
+|---|---|---|
+| `POST /auth/iniciar-sesion` | 10 por minuto por IP **y** 5 por minuto por correo | 429 |
+| `POST /auth/registro` | 5 por hora por IP | 429 |
+| `POST /auth/renovar` | 30 por minuto por IP | 429 |
+| `POST /auth/enlace-contrasena` y `/validar` | 10 por minuto por IP | 429 |
+| Disponibilidad de habitaciones (2 rutas públicas) | 60 por minuto por IP | 429 |
+| Validar un cupón | 20 por minuto por IP | 429 |
+| Cálculos de Argon2 al mismo tiempo | 4 (los demás esperan su turno) | — |
+| Tamaño del cuerpo | 1 MiB | 413 |
+| Listas en el cuerpo (habitaciones, ítems…) | Un máximo por esquema | 400 |
+
+**Encabezados que agrega a toda respuesta:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`; `Cache-Control: no-store` en `/auth/*`; y `Strict-Transport-Security` cuando `COOKIE_SEGURA=true`.
+
+**IP real detrás de un proxy:** el límite y la bitácora usan `request.client.host`. Uvicorn lo toma de `X-Forwarded-For` solo si el proxy está en `--forwarded-allow-ips` (por defecto, `127.0.0.1`). Si el proxy está en otra máquina, arranque con `--forwarded-allow-ips="<IP del proxy>"`; nunca `*`, o cualquiera podría inventarse la IP.
+
+**Para agregar un límite a una ruta nueva:**
+```python
+from ....shared.middleware.limite_peticiones import limite_por_ip
+
+r.add_api_route("/algo", c.algo, methods=["POST"],
+                dependencies=[limite_por_ip("algo", 20, 60)])   # 20 por minuto por IP
+```
+
+---
+
+## 18. Pendientes
 
 | Pendiente | Detalle |
 |---|---|
-| Pruebas automáticas | `pytest`, `pytest-asyncio` y `httpx` ya están instalados; falta escribir las pruebas de integración en `apps/api/tests` |
-| Pasarela real | Cuando el cliente elija BAC o VisaNet (ver [sección 11](#11-pagos-en-línea)) |
+| Pasarela real | Cuando el cliente elija BAC o VisaNet (ver [sección 11](#11-pagos-en-línea)). Mientras tanto, producción usa `PASARELA=ninguna` |
 | Envío de correos | Para mandar el enlace de contraseña y "olvidé mi contraseña" sin intervención del personal |
-| Producción | Servidor, dominio y HTTPS por definir. La API no arranca en producción con la pasarela simulada |
+| Enumeración en el registro | `POST /auth/registro` responde distinto si el correo ya existe. Ocultarlo exige verificar el correo, así que espera al servicio de correo. Mitigado con 5 registros por hora por IP |
+| Política de contraseñas | Lista de contraseñas comunes y obligar a cambiar la contraseña temporal de los empleados. Requiere cambios en el frontend |
+| Bloqueo de cuenta como ataque | Alguien puede dejar fuera al dueño de una cuenta 15 minutos. Cambiarlo por retraso progresivo o CAPTCHA cuando exista el frontend |
+| Varias copias de la API | El límite de peticiones y las tareas viven en memoria: con más de una copia, límite en el proxy y `TAREAS_ACTIVAS=true` en una sola |
+| Producción | Servidor, dominio y HTTPS por definir |
