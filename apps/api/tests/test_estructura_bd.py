@@ -15,16 +15,57 @@ def bd():
 def _lista(bd, consulta: str) -> list[str]:
     return [fila[0] for fila in bd.execute(consulta).fetchall()]
 
+SP_APROVISIONAMIENTO = ("sp_seguridad_crear_administrador_semilla", "sp_seguridad_establecer_contrasena_inicial")
+
 
 def test_todos_los_sp_publicos_estan_protegidos(bd):
-    """SECURITY DEFINER, search_path fijo y permiso de ejecución para la API."""
-    mal = _lista(bd, """
+    """SECURITY DEFINER, search_path fijo y permiso de ejecución para la API (salvo los de aprovisionamiento)."""
+    mal = _lista(bd, f"""
         SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
          WHERE n.nspname = 'public' AND p.proname LIKE 'sp\\_%'
+           AND p.proname NOT IN {SP_APROVISIONAMIENTO}
            AND (NOT p.prosecdef
                 OR NOT coalesce(array_to_string(p.proconfig, ',') LIKE '%search_path=%', false)
                 OR NOT has_function_privilege('horiani_api', p.oid, 'EXECUTE'))""")
     assert mal == []
+
+
+def test_la_api_no_puede_aprovisionar(bd):
+    """H-04: con las credenciales de la API no se crean administradores ni se ponen contraseñas."""
+    for sp in SP_APROVISIONAMIENTO:
+        assert bd.execute("SELECT has_function_privilege('horiani_api', %s::regproc, 'EXECUTE')", (sp,)).fetchone()[0] is False
+        assert bd.execute("SELECT has_function_privilege('horiani_ops', %s::regproc, 'EXECUTE')", (sp,)).fetchone()[0] is True
+
+
+def test_ops_solo_puede_aprovisionar(bd):
+    """El usuario de aprovisionamiento no puede usar ningún otro SP."""
+    extra = _lista(bd, f"""
+        SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname LIKE 'sp\\_%'
+           AND p.proname NOT IN {SP_APROVISIONAMIENTO}
+           AND has_function_privilege('horiani_ops', p.oid, 'EXECUTE')""")
+    assert extra == []
+
+
+def test_solo_nuestros_roles_tienen_permisos(bd):
+    """Nadie más (PUBLIC, o anon/authenticated/service_role en Supabase) puede ejecutar SP ni tocar tablas."""
+    ajenos = _lista(bd, """
+        WITH nuestros AS (SELECT oid FROM pg_roles WHERE rolname IN ('horiani_owner', 'horiani_api', 'horiani_ops'))
+        SELECT p.proname || ' -> ' || CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+         WHERE n.nspname IN ('public', 'interno')
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+           AND a.grantee NOT IN (SELECT oid FROM nuestros)
+        UNION ALL
+        SELECT c.relname || ' -> ' || CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,
+               acldefault(CASE WHEN c.relkind = 'S' THEN 's' ELSE 'r' END::"char", c.relowner))) a
+         WHERE n.nspname IN ('public', 'interno') AND c.relkind IN ('r', 'p', 'v', 'S')
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
+           AND a.grantee NOT IN (SELECT oid FROM nuestros)""")
+    assert ajenos == []
 
 
 def test_la_api_no_puede_tocar_ninguna_tabla(bd):
