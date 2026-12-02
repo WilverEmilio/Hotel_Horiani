@@ -43,3 +43,18 @@ def test_ninguna_rutina_interna_es_security_definer(bd):
     assert _lista(bd, """
         SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
          WHERE n.nspname = 'interno' AND p.prosecdef""") == []
+    
+def test_nada_nuestro_es_del_superusuario(bd):
+    """M-07: tablas y rutinas son de horiani_owner (sin superusuario), salvo las de las extensiones."""
+    de_superusuario = _lista(bd, """
+        SELECT p.proname FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+          JOIN pg_roles r ON r.oid = p.proowner
+         WHERE n.nspname IN ('public', 'interno') AND r.rolsuper
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+        UNION ALL
+        SELECT c.relname FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          JOIN pg_roles r ON r.oid = c.relowner
+         WHERE n.nspname IN ('public', 'interno') AND c.relkind IN ('r', 'v') AND r.rolsuper""")
+    assert de_superusuario == []

@@ -15,10 +15,11 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config.entorno import obtener_configuracion
 from app.main import app
 from app.shared.middleware.limite_peticiones import limitador
 
-CONTRASENA = "Prueba2026!"   # la de CONTRASENA_DATOS_PRUEBA en .env.example
+CONTRASENA = obtener_configuracion().contrasena_datos_prueba.get_secret_value()
 API = "/api/v1"
 
 

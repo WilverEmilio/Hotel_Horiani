@@ -4,6 +4,9 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from ..modulos.autenticacion.repositorios.autenticacion_repositorio import (
+    depurar_vencidos,
+)
 from ..modulos.mantenimiento.repositorios.matenimiento_repositorio import (
     sincronizar_estados,
 )
@@ -31,6 +34,14 @@ async def sincronizar_mantenimiento() -> None:
     except Exception:
         log.exception("Falló sp_mantenimiento_sincronizar_estados")
 
+async def depurar_sesiones() -> None:
+    try:
+        fila = await depurar_vencidos()
+        log.info("Depuración: %s refresh tokens y %s enlaces borrados", fila["tokens_borrados"],
+                 fila["enlaces_borrados"])
+    except Exception:
+        log.exception("Falló sp_seguridad_depurar_vencidos")
+
 
 def iniciar_tareas() -> None:
     global _programador
@@ -38,7 +49,9 @@ def iniciar_tareas() -> None:
     _programador.add_job(expirar_reservaciones, IntervalTrigger(minutes=1), id="expirar_reservaciones",
                          max_instances=1, coalesce=True)
     _programador.add_job(sincronizar_mantenimiento, CronTrigger(hour=0, minute=5, timezone=ZONA),
-                         id="sincronizar_mantenimiento", max_instances=1, coalesce=True, misfire_grace_time=3600)
+                         id="sincronizar_mantenimiento", max_instances=1, coalesce=True, misfire_grace_time=3600),
+    _programador.add_job(depurar_sesiones, CronTrigger(hour=3, minute=0, timezone=ZONA),
+                         id="depurar_sesiones", max_instances=1, coalesce=True, misfire_grace_time=3600)
     _programador.start()
     log.info("Tareas programadas iniciadas")
 

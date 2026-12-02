@@ -126,4 +126,29 @@ GRANT EXECUTE ON FUNCTION
     sp_seguridad_usar_enlace_contrasena(TEXT, TEXT)
 TO horiani_api;
 
+CREATE OR REPLACE FUNCTION sp_seguridad_depurar_vencidos()
+RETURNS TABLE (tokens_borrados INTEGER, enlaces_borrados INTEGER)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_limite   TIMESTAMPTZ := now() - interval '30 days';
+    v_tokens   INTEGER;
+    v_enlaces  INTEGER;
+BEGIN
+    DELETE FROM token_refresco t
+     WHERE t.expira_en < v_limite OR t.revocado_en < v_limite OR t.usado_en < v_limite;
+    GET DIAGNOSTICS v_tokens = ROW_COUNT;
+
+    DELETE FROM enlace_contrasena e
+     WHERE e.expira_en < v_limite OR e.revocado_en < v_limite OR e.usado_en < v_limite;
+    GET DIAGNOSTICS v_enlaces = ROW_COUNT;
+
+    RETURN QUERY SELECT v_tokens, v_enlaces;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION sp_seguridad_depurar_vencidos() TO horiani_api;
+
 INSERT INTO version_esquema (script) VALUES ('034_sp_enlace_contrasena.sql');

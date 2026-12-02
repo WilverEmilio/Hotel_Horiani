@@ -12,7 +12,6 @@ r.add_api_route("/registro", c.registrar, methods=["POST"], status_code=201,
 r.add_api_route("/iniciar-sesion", c.iniciar_sesion, methods=["POST"],
                 dependencies=[limite_por_ip("login", 10, 60)],
                 summary="Iniciar sesión (personal y clientes)")
-...
 r.add_api_route("/renovar", c.renovar, methods=["POST"],
                 dependencies=[limite_por_ip("renovar", 30, 60)],
                 summary="Renovar el access token (rotación del refresh token)")
