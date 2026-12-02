@@ -127,7 +127,7 @@ GRANT EXECUTE ON FUNCTION
 TO horiani_api;
 
 CREATE OR REPLACE FUNCTION sp_seguridad_depurar_vencidos()
-RETURNS TABLE (tokens_borrados INTEGER, enlaces_borrados INTEGER)
+RETURNS TABLE (tokens_borrados INTEGER, enlaces_borrados INTEGER, limites_borrados INTEGER)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
@@ -136,6 +136,7 @@ DECLARE
     v_limite   TIMESTAMPTZ := now() - interval '30 days';
     v_tokens   INTEGER;
     v_enlaces  INTEGER;
+    v_limites  INTEGER;
 BEGIN
     DELETE FROM token_refresco t
      WHERE t.expira_en < v_limite OR t.revocado_en < v_limite OR t.usado_en < v_limite;
@@ -145,7 +146,10 @@ BEGIN
      WHERE e.expira_en < v_limite OR e.revocado_en < v_limite OR e.usado_en < v_limite;
     GET DIAGNOSTICS v_enlaces = ROW_COUNT;
 
-    RETURN QUERY SELECT v_tokens, v_enlaces;
+    DELETE FROM limite_peticion l WHERE l.inicio + make_interval(secs => l.segundos) < now();
+    GET DIAGNOSTICS v_limites = ROW_COUNT;
+
+    RETURN QUERY SELECT v_tokens, v_enlaces, v_limites;
 END;
 $$;
 

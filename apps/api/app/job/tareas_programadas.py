@@ -37,8 +37,8 @@ async def sincronizar_mantenimiento() -> None:
 async def depurar_sesiones() -> None:
     try:
         fila = await depurar_vencidos()
-        log.info("Depuración: %s refresh tokens y %s enlaces borrados", fila["tokens_borrados"],
-                 fila["enlaces_borrados"])
+        log.info("Depuración: %s refresh tokens, %s enlaces y %s contadores de peticiones borrados",
+                 fila["tokens_borrados"], fila["enlaces_borrados"], fila["limites_borrados"])
     except Exception:
         log.exception("Falló sp_seguridad_depurar_vencidos")
 

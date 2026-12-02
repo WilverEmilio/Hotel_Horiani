@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from ....config.entorno import obtener_configuracion
 from ....shared.middleware.autenticacion import ActorDep
 from ....shared.utilidades.encabezado import ClienteDep, TipoCliente
+from ....shared.utilidades.ip import obtener_ip
 from ....shared.utilidades.respuesta import respuesta
 from ..esquemas.autenticacion_esquema import (
     CambioContrasenaEsquema,
@@ -21,10 +22,6 @@ from ..tipos.autenticacion_tipo import SesionEmitida
 
 RUTA_COOKIE = "/api/v1/auth"  
 Canal = Literal['cookie', 'cuerpo']
-
-def _ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
-
 
 def _agente(request: Request) -> str | None:
     ua = request.headers.get("user-agent")
@@ -67,12 +64,12 @@ def _respuesta_sesion(mensaje: str, sesion: SesionEmitida, canal: Canal, estado:
 
 
 async def registrar(datos: RegistroClienteEsquema, request: Request, cliente: ClienteDep):
-    sesion = await servicio.registrar_cliente(datos, _ip(request), _agente(request))
+    sesion = await servicio.registrar_cliente(datos, obtener_ip(request), _agente(request))
     return _respuesta_sesion("Cuenta creada correctamente", sesion, _canal_inicio(request, cliente), 201)
 
 
 async def iniciar_sesion(datos: InicioSesionEsquema, request: Request, cliente: ClienteDep):
-    sesion = await servicio.iniciar_sesion(datos, _ip(request), _agente(request))
+    sesion = await servicio.iniciar_sesion(datos, obtener_ip(request), _agente(request))
     return _respuesta_sesion("Sesión iniciada correctamente", sesion, _canal_inicio(request, cliente))
 
 
@@ -81,7 +78,7 @@ async def perfil(actor: ActorDep):
 
 async def renovar(request: Request, cuerpo: TokenRefrescoEsquema | None = None):
     canal: Canal = 'cuerpo' if cuerpo and cuerpo.refresh_token else 'cookie'
-    resultado = await servicio.renovar(_refresh_recibido(request, cuerpo), _ip(request), _agente(request))
+    resultado = await servicio.renovar(_refresh_recibido(request, cuerpo), obtener_ip(request), _agente(request))
     if isinstance(resultado, str):
         resp = JSONResponse(status_code=401, content={
             "codigo": resultado, "mensaje": "La sesión no es válida o expiró. Inicie sesión de nuevo"})

@@ -12,12 +12,15 @@ import datetime as dt
 import random
 import uuid
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.conninfo import make_conninfo
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.config.entorno import obtener_configuracion
+from app.config.entorno import RAIZ_REPO, obtener_configuracion
 from app.main import app
-from app.shared.middleware.limite_peticiones import limitador
 
 CONTRASENA = obtener_configuracion().contrasena_datos_prueba.get_secret_value()
 API = "/api/v1"
@@ -32,12 +35,28 @@ def cliente():
         yield c
 
 
+class _Duenio(BaseSettings):
+    """Usuario dueño de la base (POSTGRES_USER del .env). Solo lo usan las pruebas, para vaciar el
+    contador de peticiones: el usuario de la API no puede tocar tablas."""
+    model_config = SettingsConfigDict(env_file=RAIZ_REPO / ".env", env_file_encoding="utf-8", extra="ignore")
+    postgres_user: str
+    postgres_password: SecretStr = SecretStr("")
+
+
+@pytest.fixture(scope="session")
+def _bd_duenio():
+    conf, duenio = obtener_configuracion(), _Duenio()
+    dsn = make_conninfo(host=conf.db_host, port=conf.postgres_port, dbname=conf.postgres_db,
+                        user=duenio.postgres_user, password=duenio.postgres_password.get_secret_value())
+    with psycopg.connect(dsn, autocommit=True) as conexion:
+        yield conexion
+
+
 @pytest.fixture(autouse=True)
-def _sin_limites():
+def _sin_limites(_bd_duenio):
     """Cada prueba empieza con el contador de peticiones en cero."""
-    limitador.reiniciar()
+    _bd_duenio.execute("TRUNCATE limite_peticion")
     yield
-    limitador.reiniciar()
 
 
 _tokens: dict[str, str] = {}

@@ -83,6 +83,8 @@ def registrar_manejo_errores(app: FastAPI) -> None:
             return JSONResponse(status_code=404, content=_cuerpo("no_encontrado", "Recurso no encontrado"))
         if e.status_code == 405:
             return JSONResponse(status_code=405, content=_cuerpo("metodo_no_permitido", "Método no permitido"))
+        if e.status_code == 413:
+            return JSONResponse(status_code=413, content=_cuerpo("solicitud_muy_grande", "La solicitud es demasiado grande"))
         mensaje = e.detail if isinstance(e.detail, str) else "Error"
         return JSONResponse(status_code=e.status_code, content=_cuerpo("error", mensaje),
                             headers=getattr(e, "headers", None))

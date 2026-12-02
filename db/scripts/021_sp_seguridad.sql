@@ -132,6 +132,36 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION sp_seguridad_registrar_peticion(p_clave TEXT, p_maximo INTEGER, p_segundos INTEGER)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_fila limite_peticion%ROWTYPE;
+BEGIN
+    IF p_clave IS NULL OR btrim(p_clave) = '' OR length(p_clave) > 300
+       OR p_maximo IS NULL OR p_maximo < 1 OR p_segundos IS NULL OR p_segundos NOT BETWEEN 1 AND 86400 THEN
+        PERFORM interno.sp_comun_error('HH422', 'limite_invalido', 'Parámetros de límite no válidos');
+    END IF;
+
+    INSERT INTO limite_peticion AS l (clave, inicio, segundos, conteo)
+    VALUES (p_clave, now(), p_segundos, 1)
+    ON CONFLICT (clave) DO UPDATE
+       SET inicio   = CASE WHEN l.inicio + make_interval(secs => l.segundos) <= now() THEN now() ELSE l.inicio END,
+           segundos = CASE WHEN l.inicio + make_interval(secs => l.segundos) <= now() THEN p_segundos ELSE l.segundos END,
+           conteo   = CASE WHEN l.inicio + make_interval(secs => l.segundos) <= now() THEN 1
+                           ELSE LEAST(l.conteo + 1, p_maximo + 1) END
+    RETURNING * INTO v_fila;
+
+    IF v_fila.conteo <= p_maximo THEN
+        RETURN 0;
+    END IF;
+    RETURN GREATEST(1, ceil(extract(epoch FROM v_fila.inicio + make_interval(secs => v_fila.segundos) - now()))::INTEGER);
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION sp_seguridad_crear_token_refresco(
     p_id_usuario      BIGINT,
     p_token_hash      TEXT,
@@ -437,6 +467,7 @@ GRANT EXECUTE ON FUNCTION
     sp_seguridad_registrar_cliente(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT),
     sp_seguridad_obtener_credenciales(TEXT),
     sp_seguridad_registrar_intento_login(BIGINT, BOOLEAN),
+    sp_seguridad_registrar_peticion(TEXT, INTEGER, INTEGER),
     sp_seguridad_crear_token_refresco(BIGINT, TEXT, UUID, TIMESTAMPTZ, INET, TEXT),
     sp_seguridad_rotar_token_refresco(TEXT, TEXT, TIMESTAMPTZ, INET, TEXT),
     sp_seguridad_cerrar_sesion(TEXT),

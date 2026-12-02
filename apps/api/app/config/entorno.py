@@ -25,6 +25,8 @@ class Configuracion(BaseSettings):
     db_pool_min: int = 2
     db_pool_max: int = 10
     
+    proxies_confiables: int = 0
+    
     origenes_cors: str = "http://localhost:4321,http://localhost:5173"
     
     url_api: str = 'http://localhost:8000'
@@ -62,6 +64,8 @@ class Configuracion(BaseSettings):
         if (self.entorno != 'desarrollo' and self.pasarela != 'ninguna'
                 and not self.pasarela_secreto_webhook.get_secret_value()):
             raise ValueError('Fuera de desarrollo PASARELA_SECRETO_WEBHOOK es obligatorio')
+        if not 0 <= self.proxies_confiables <= 5:
+            raise ValueError('PROXIES_CONFIABLES debe estar entre 0 y 5')
         if '*' in self.lista_origenes:
             raise ValueError("ORIGENES_CORS no puede ser '*': la API usa cookies con credenciales")
         if self.entorno == 'produccion' and any(not o.startswith('https://') for o in self.lista_origenes):

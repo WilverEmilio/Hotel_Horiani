@@ -156,4 +156,14 @@ CREATE TABLE token_refresco (
     CONSTRAINT ck_token_refresco_expira CHECK (expira_en > creado_en)
 );
 
+CREATE UNLOGGED TABLE limite_peticion (
+    clave     VARCHAR(300) NOT NULL,
+    inicio    TIMESTAMPTZ  NOT NULL,
+    segundos  INTEGER      NOT NULL,
+    conteo    INTEGER      NOT NULL,
+    CONSTRAINT pk_limite_peticion PRIMARY KEY (clave),
+    CONSTRAINT ck_limite_peticion_segundos CHECK (segundos BETWEEN 1 AND 86400),
+    CONSTRAINT ck_limite_peticion_conteo CHECK (conteo > 0)
+);
+
 INSERT INTO version_esquema (script) VALUES ('002_seguridad.sql');
