@@ -31,6 +31,7 @@ from .modulos.reservaciones.rutas.reservaciones_rutas import (
 )
 from .modulos.usuarios.rutas.usuarios_rutas import rutas_usuarios
 from .shared.middleware.contexto import contexto_peticion
+from .shared.middleware.limite_cuerpo import LimiteCuerpo
 from .shared.middleware.manejo_errores import registrar_manejo_errores
 
 RUTAS = [
@@ -69,6 +70,8 @@ def crear_aplicacion(ciclo_de_vida=None) -> FastAPI:
         openapi_url="/openapi.json" if conf.es_desarrollo else None,
     )
 
+    app.add_middleware(LimiteCuerpo)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=conf.lista_origenes,
@@ -84,9 +87,9 @@ def crear_aplicacion(ciclo_de_vida=None) -> FastAPI:
     v1 = APIRouter(prefix = '/api/v1')
     for rutas in RUTAS:
         v1.include_router(rutas)
-    app.include_router(v1)
-    if conf.pasarela == 'simulada' and conf.entorno != 'produccion': 
+    if conf.pasarela == 'simulada' and conf.entorno != 'produccion':
         v1.include_router(rutas_pasarela_simulada)
+    app.include_router(v1)
 
     @app.get("/health", tags=["Sistema"], summary="Estado de la API y de la conexión a la base")
     async def health():
