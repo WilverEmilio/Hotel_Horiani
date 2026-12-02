@@ -475,9 +475,12 @@ GRANT EXECUTE ON FUNCTION
     sp_seguridad_obtener_perfil(BIGINT),
     sp_seguridad_cambiar_contrasena(BIGINT, TEXT),
     sp_seguridad_cambiar_estado_usuario(BIGINT, BIGINT, BOOLEAN),
-    sp_seguridad_crear_administrador_semilla(TEXT, TEXT),
-    sp_seguridad_listar_roles(BIGINT),
-    sp_seguridad_establecer_contrasena_inicial(TEXT, TEXT)
+    sp_seguridad_listar_roles(BIGINT)
 TO horiani_api;
+
+GRANT EXECUTE ON FUNCTION
+    sp_seguridad_crear_administrador_semilla(TEXT, TEXT),
+    sp_seguridad_establecer_contrasena_inicial(TEXT, TEXT)
+TO horiani_ops;
 
 INSERT INTO version_esquema (script) VALUES ('021_sp_seguridad.sql');

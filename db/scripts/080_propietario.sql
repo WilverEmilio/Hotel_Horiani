@@ -14,6 +14,13 @@
 --   - En una base ya creada (producción) el rol existe: lo creado queda a su nombre.
 --   - En una base nueva (docker compose down -v) todavía no existe, porque 080 corre
 --     después; el script corre como POSTGRES_USER y este 080 lo corrige al final.
+--
+-- Antes de cambiar el dueño, se quitan los permisos que no son nuestros (paso 1).
+-- Hace falta en Supabase: ahí, todo lo que se crea en public queda abierto a los
+-- roles anon, authenticated y service_role de su API REST automática, y la llave
+-- anon es pública. Sin esta limpieza, cualquiera podría llamar nuestros stored
+-- procedures por esa API con el p_id_usuario_actor que quisiera. En Docker no hay
+-- nada que quitar y el paso no hace nada.
 -- =============================================================================
 
 DO $$
@@ -21,6 +28,70 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'horiani_owner') THEN
         CREATE ROLE horiani_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
     END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        EXECUTE format('GRANT horiani_owner TO %I', current_user);
+    END IF;
+END;
+$$;
+
+DO $$
+DECLARE
+    v_nuestros OID[] := ARRAY(SELECT oid FROM pg_roles
+                               WHERE rolname IN ('horiani_owner', 'horiani_api', 'horiani_ops'));
+    v          RECORD;
+BEGIN
+    FOR v IN
+        SELECT DISTINCT p.oid::regprocedure::text AS nombre,
+               CASE p.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END AS clase,
+               a.grantee
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+          CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+         WHERE n.nspname IN ('public', 'interno')
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+           AND a.grantee <> p.proowner
+           AND a.grantee <> ALL (v_nuestros)
+    LOOP
+        EXECUTE format('REVOKE ALL ON %s %s FROM %s', v.clase, v.nombre,
+                       CASE WHEN v.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(v.grantee)) END);
+    END LOOP;
+
+    FOR v IN
+        SELECT DISTINCT format('%I.%I', n.nspname, c.relname) AS nombre,
+               CASE c.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END AS clase,
+               a.grantee
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,
+                acldefault(CASE WHEN c.relkind = 'S' THEN 's' ELSE 'r' END::"char", c.relowner))) a
+         WHERE n.nspname IN ('public', 'interno')
+           AND c.relkind IN ('r', 'p', 'v', 'S')
+           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
+           AND a.grantee <> c.relowner
+           AND a.grantee <> ALL (v_nuestros)
+    LOOP
+        EXECUTE format('REVOKE ALL ON %s %s FROM %s', v.clase, v.nombre,
+                       CASE WHEN v.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(v.grantee)) END);
+    END LOOP;
+END;
+$$;
+
+DO $$
+DECLARE
+    v_rol TEXT;
+BEGIN
+    FOREACH v_rol IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_rol) THEN
+            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM %I', v_rol);
+            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM %I', v_rol);
+            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM %I', v_rol);
+        END IF;
+    END LOOP;
 END;
 $$;
 

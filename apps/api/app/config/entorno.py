@@ -22,6 +22,8 @@ class Configuracion(BaseSettings):
     postgres_db: str = 'hotel_horiani'
     api_db_user: str
     api_db_password: SecretStr
+    ops_db_user: str | None = None
+    ops_db_password: SecretStr = SecretStr('')
     db_pool_min: int = 2
     db_pool_max: int = 10
     
@@ -84,6 +86,20 @@ class Configuracion(BaseSettings):
         )
         
     @property
+    def dsn_ops(self) -> str | None:
+        """Conexión con el usuario de aprovisionamiento, o None si no está configurado."""
+        if not self.ops_db_user or not self.ops_db_password.get_secret_value():
+            return None
+        return make_conninfo(
+            host = self.db_host,
+            port = self.postgres_port,
+            dbname = self.postgres_db,
+            user = self.ops_db_user,
+            password = self.ops_db_password.get_secret_value(),
+            application_name = 'horiani_semillas',
+        )
+
+    @property
     def lista_origenes(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.origenes_cors.split(",") if o.strip()]
 
@@ -94,4 +110,3 @@ class Configuracion(BaseSettings):
 @lru_cache
 def obtener_configuracion() -> Configuracion:
     return Configuracion() 
-    

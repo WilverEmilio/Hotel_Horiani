@@ -3,6 +3,9 @@
 Uso, desde apps/api:
     uv run python -m app.semillas.administrador admin@correo-del-hotel.com
 
+Se conecta con el usuario de aprovisionamiento (OPS_DB_USER / OPS_DB_PASSWORD del .env), no con el
+de la API: la API no puede crear administradores (auditoría H-04).
+
 La contraseña se pide en la consola (no se ve al escribir) y se guarda solo como hash Argon2id.
 Si el administrador ya existe, no se modifica: el script solo muestra su id.
 """
@@ -12,14 +15,11 @@ import sys
 
 from pydantic import TypeAdapter, ValidationError
 
-from ..config.base_de_datos import abrir_conexion, cerrar_conexion
 from ..config.entorno import obtener_configuracion
-from ..modulos.autenticacion.repositorios.autenticacion_repositorio import (
-    crear_administrador_semilla,
-)
 from ..shared.errores.error_aplicacion import ErrorAplicacion
 from ..shared.esquemas.comunes import Correo
 from ..shared.utilidades.contrasena import hashear_contrasena
+from .conexion_ops import FALTA_OPS, conexion_ops, crear_administrador_semilla
 
 MINIMO_CARACTERES = 12
 
@@ -35,14 +35,14 @@ def _pedir_contrasena() -> str:
 
 async def crear_administrador(correo: str, contrasena: str) -> None:
     conf = obtener_configuracion()
-    await abrir_conexion(conf.dsn, 1, 1)
+    if conf.dsn_ops is None:
+        sys.exit(FALTA_OPS)
     try:
-        id_usuario = await crear_administrador_semilla(correo, await hashear_contrasena(contrasena))
+        async with conexion_ops(conf) as conexion:
+            id_usuario = await crear_administrador_semilla(conexion, correo, await hashear_contrasena(contrasena))
         print(f"Administrador listo: {correo} (id_usuario {id_usuario})")
     except ErrorAplicacion as e:
         sys.exit(f"No se pudo crear el administrador: {e.mensaje}")
-    finally:
-        await cerrar_conexion()
 
 
 def main() -> None:

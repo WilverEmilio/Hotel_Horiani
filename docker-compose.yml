@@ -11,6 +11,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-hotel_horiani}
       API_DB_USER: ${API_DB_USER:?Falta API_DB_USER en .env}
       API_DB_PASSWORD: ${API_DB_PASSWORD:?Falta API_DB_PASSWORD en .env}
+      OPS_DB_USER: ${OPS_DB_USER:-}
+      OPS_DB_PASSWORD: ${OPS_DB_PASSWORD:-}
       CARGAR_DATOS_PRUEBA: ${CARGAR_DATOS_PRUEBA:-false}
       TZ: America/Guatemala
       PGTZ: America/Guatemala
