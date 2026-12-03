@@ -29,6 +29,7 @@ class Configuracion(BaseSettings):
     db_pool_max: int = 10
     
     proxies_confiables: int = 0
+    encabezado_ip: str | None = None
     
     origenes_cors: str = "http://localhost:4321,http://localhost:5173"
     
@@ -67,6 +68,8 @@ class Configuracion(BaseSettings):
         if (self.entorno != 'desarrollo' and self.pasarela != 'ninguna'
                 and not self.pasarela_secreto_webhook.get_secret_value()):
             raise ValueError('Fuera de desarrollo PASARELA_SECRETO_WEBHOOK es obligatorio')
+        if self.encabezado_ip  == '':
+            self.encabezado_ip = None
         if not 0 <= self.proxies_confiables <= 5:
             raise ValueError('PROXIES_CONFIABLES debe estar entre 0 y 5')
         if '*' in self.lista_origenes:

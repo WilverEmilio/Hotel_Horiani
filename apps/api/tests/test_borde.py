@@ -18,15 +18,17 @@ def _en_trozos(datos: bytes, tamano: int = 64 * 1024):
         yield datos[i:i + tamano]
 
 
-def _peticion(directa: str | None, xff: list[str] | None = None) -> Request:
+def _peticion(directa: str | None, xff: list[str] | None = None, otros: dict[str, str] | None = None) -> Request:
     encabezados = [(b"x-forwarded-for", v.encode()) for v in (xff or [])]
+    encabezados += [(k.encode(), v.encode()) for k, v in (otros or {}).items()]
     return Request({"type": "http", "headers": encabezados, "client": (directa, 1) if directa else None})
 
 
 @pytest.fixture
 def proxies(monkeypatch):
-    def _poner(n: int):
+    def _poner(n: int, encabezado: str | None = None):
         monkeypatch.setattr(obtener_configuracion(), "proxies_confiables", n)
+        monkeypatch.setattr(obtener_configuracion(), "encabezado_ip", encabezado)
     return _poner
 
 
@@ -43,6 +45,19 @@ def test_con_un_proxy_se_toma_el_ultimo_valor(proxies):
     assert obtener_ip(_peticion("10.0.0.5", ["6.6.6.6, 200.1.2.3"])) == "200.1.2.3"
     assert obtener_ip(_peticion("10.0.0.5", ["6.6.6.6", "200.1.2.3"])) == "200.1.2.3"
 
+
+def test_encabezado_de_la_plataforma_tiene_prioridad(proxies):
+    """FastAPI Cloud: Cloudflare pone la IP real en cf-connecting-ip; lo que mande el visitante
+    en X-Forwarded-For no cuenta."""
+    proxies(4, "cf-connecting-ip")
+    xff = ["1.2.3.4,201.216.171.53,172.68.12.210, 10.130.2.146, 10.130.30.128"]
+    assert obtener_ip(_peticion("1.2.3.4", xff, {"cf-connecting-ip": "201.216.171.53"})) == "201.216.171.53"
+
+
+def test_sin_el_encabezado_se_usa_el_respaldo(proxies):
+    proxies(1, "cf-connecting-ip")
+    assert obtener_ip(_peticion("10.0.0.5", ["6.6.6.6, 200.1.2.3"])) == "200.1.2.3"
+    assert obtener_ip(_peticion("10.0.0.5", ["6.6.6.6, 200.1.2.3"], {"cf-connecting-ip": "no-es-ip"})) == "200.1.2.3"
 
 def test_valor_que_no_es_ip_se_descarta(proxies):
     proxies(1)

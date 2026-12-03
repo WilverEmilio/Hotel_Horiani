@@ -16,8 +16,13 @@ def _es_ip(valor: str | None) -> bool:
 
 
 def obtener_ip(request: Request) -> str | None:
+    conf = obtener_configuracion()
+    if conf.encabezado_ip:
+        valor = (request.headers.get(conf.encabezado_ip) or "").strip()
+        if _es_ip(valor):
+            return valor
     directa = request.client.host if request.client else None
-    saltos = obtener_configuracion().proxies_confiables
+    saltos = conf.proxies_confiables
     if saltos:
         cadena = [parte.strip() for encabezado in request.headers.getlist("x-forwarded-for")
                   for parte in encabezado.split(",") if parte.strip()]
