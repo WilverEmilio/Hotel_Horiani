@@ -1,6 +1,9 @@
 # Dependencias
 node_modules/
 
+# FastAPI Cloud (enlace local a la app; se crea con fastapi deploy)
+.fastapicloud/
+
 # Python
 venv/
 __pycache__/

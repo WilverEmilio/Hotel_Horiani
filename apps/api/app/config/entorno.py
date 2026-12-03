@@ -6,7 +6,8 @@ from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-RAIZ_REPO = Path(__file__).resolve().parents[4]
+_ESTE_ARCHIVO = Path(__file__).resolve()
+RAIZ_REPO = _ESTE_ARCHIVO.parents[4] if len(_ESTE_ARCHIVO.parents) > 4 else _ESTE_ARCHIVO.parents[-1]
 
 class Configuracion(BaseSettings):
     model_config = SettingsConfigDict(

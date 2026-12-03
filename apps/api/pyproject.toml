@@ -11,6 +11,9 @@ dependencies = [
     "pyjwt>=2.15.1",
 ]
 
+[tool.fastapi]
+entrypoint = "app.main:app"
+
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",
