@@ -10,7 +10,7 @@ La API **no tiene lógica de datos propia ni ORM**: valida lo que llega, identif
 | Prefijo de las rutas | `/api/v1` |
 | Documentación interactiva | <http://localhost:8000/docs> (solo fuera de producción) |
 | Rutas | 132 en 15 módulos |
-| Pruebas automáticas | 62, en `apps/api/tests` ([sección 16](#16-pruebas-automáticas)) |
+| Pruebas automáticas | 64, en `apps/api/tests` ([sección 16](#16-pruebas-automáticas)) |
 | Instalación | [README raíz, sección 7](../../README.md#7-instalación-paso-a-paso) |
 
 ---
@@ -201,7 +201,7 @@ sequenceDiagram
 | `utilidades/respuesta.py` | `respuesta(mensaje, datos, conservar)` y `paginar(filas, pagina, tamano)` |
 | `utilidades/contrasena.py` | `hashear_contrasena()` y `verificar_contrasena()` con Argon2id, en un hilo aparte para no bloquear la API, y máximo 4 cálculos a la vez |
 | `utilidades/tokens.py` | Crear y leer access tokens JWT, generar refresh tokens y su hash SHA-256 |
-| `utilidades/ip.py` | `obtener_ip(request)`: la IP real del visitante. Con `PROXIES_CONFIABLES=N` la toma de `X-Forwarded-For` contando N desde el final (lo que agregaron nuestros proxies); con `0` usa la conexión directa. Si no es una IP válida, la descarta. La usan el límite de peticiones, la bitácora y los refresh tokens |
+| `utilidades/ip.py` | `obtener_ip(request)`: la IP real del visitante. Primero mira `ENCABEZADO_IP` (en FastAPI Cloud, `cf-connecting-ip`, que pone Cloudflare y el visitante no puede falsificar). Si no está, con `PROXIES_CONFIABLES=N` la toma de `X-Forwarded-For` contando N desde el final; con `0` usa la conexión directa. Si no es una IP válida, la descarta. La usan el límite de peticiones, la bitácora y los refresh tokens |
 | `utilidades/encabezado.py` | `ClienteDep` (`X-Cliente: web/movil`) y `LlaveDep` (`Idempotency-Key`) |
 
 ---
@@ -802,7 +802,7 @@ uv run pytest
 | `test_recursos_ajenos.py` (5) | Un cliente no ve ni toca reservaciones ni datos de otro; recepción de otro hotel no ve la reservación |
 | `test_reservaciones.py` (7) | Máximo 30 noches y 365 días, `Idempotency-Key`, máximo 2 pendientes, pago con la pasarela simulada, aviso sin firma rechazado, ciclo completo en recepción |
 | `test_estructura_bd.py` (8) | Todos los SP públicos validan permisos, la API no toca tablas ni el esquema `interno`, ninguna rutina interna es `SECURITY DEFINER`, nada es del superusuario, la API no puede aprovisionar, `horiani_ops` solo puede aprovisionar y ningún rol ajeno (PUBLIC, o `anon` en Supabase) tiene permisos |
-| `test_borde.py` (9) | IP real con y sin proxy, IP inválida descartada, límite separado por visitante detrás del proxy, contador compartido en la base, cuerpos de 2 MB con y sin `Content-Length` (413), webhook grande (413), cuerpo normal en trozos |
+| `test_borde.py` (11) | IP real con y sin proxy, encabezado de la plataforma con prioridad y su respaldo, IP inválida descartada, límite separado por visitante detrás del proxy, contador compartido en la base, cuerpos de 2 MB con y sin `Content-Length` (413), webhook grande (413), cuerpo normal en trozos |
 | `test_reglas.py` (9) | Tokens sin `rol`, `aud` o `iat` → 401; no se cambia el tipo de una habitación con reservaciones; la tarea de mantenimiento libera bloqueos viejos; una tarea ocupada por otra copia no se repite |
 
 **Las pruebas crean datos** (reservaciones en fechas al azar, que luego cancelan) en la base de desarrollo. No las corra contra producción.
@@ -830,7 +830,12 @@ Si falla una, pytest muestra cuál, en qué línea y qué respondió la API. Lo 
 
 **El contador vive en PostgreSQL** (tabla `limite_peticion`, sin WAL), así que el límite es el mismo con una o con varias copias de la API y no se reinicia al desplegar. La tarea de las 03:00 borra los contadores viejos.
 
-**IP real detrás de un proxy:** el límite, la bitácora y los refresh tokens usan `obtener_ip()` (`shared/utilidades/ip.py`). Con `PROXIES_CONFIABLES=1` toma el **último** valor de `X-Forwarded-For`, que es el que agregó nuestro proxy; lo que el visitante escriba al principio de ese encabezado se ignora. En desarrollo (`0`) usa la conexión directa. Nunca ponga más proxies de los que hay: el visitante podría inventarse su IP.
+**IP real detrás de un proxy:** el límite, la bitácora y los refresh tokens usan `obtener_ip()` (`shared/utilidades/ip.py`), en este orden:
+1. `ENCABEZADO_IP`: un encabezado de la plataforma que el visitante no puede falsificar. En FastAPI Cloud es `cf-connecting-ip`: la entrada es Cloudflare, que lo reescribe siempre y rechaza con 403 a quien intente mandarlo.
+2. `PROXIES_CONFIABLES=N`: el valor `N` contando desde el final de `X-Forwarded-For`. Lo que el visitante escriba al principio de ese encabezado se ignora. En FastAPI Cloud el encabezado llega como `<inventado>, <IP real>, <Cloudflare>, <Istio>, <proxy interno>`, así que el respaldo es `4`.
+3. Si no hay nada de eso (desarrollo), la conexión directa.
+
+Cuidado: FastAPI Cloud arranca la API confiando en `X-Forwarded-For` y toma su **primer** valor, así que `request.client.host` ahí **sí** se puede falsificar. Nunca lo use directamente; use `obtener_ip()`. Para comprobar la configuración en un servidor nuevo, vea la prueba del README raíz (sección 15, demo en la nube, paso 6.3).
 
 **Para agregar un límite a una ruta nueva:**
 ```python

@@ -43,9 +43,10 @@ El sistema incluye:
 |---|---|---|
 | Base de datos (tablas, stored procedures, datos de prueba) | `db/scripts` | ✅ Terminada y probada |
 | Levantamiento con Docker | `docker-compose.yml` | ✅ Terminado |
-| API (FastAPI) | `apps/api` | ✅ Terminada: 132 rutas en 15 módulos, tareas programadas, pasarela simulada y 62 pruebas automáticas |
+| API (FastAPI) | `apps/api` | ✅ Terminada: 132 rutas en 15 módulos, tareas programadas, pasarela simulada y 64 pruebas automáticas |
 | Auditoría de seguridad (29 nov 2026) | — | ✅ Corregidos los hallazgos altos y medios; los pendientes están en la [sección 17](#17-pendientes-con-el-cliente) |
 | Auditoría del backend (1 dic 2026), ronda 1 | — | ✅ Corregidos H-01, H-03, H-04, H-05, H-14, H-15, H-16, H-21, H-24 y H-29 (lo necesario para desplegar). El resto, en la [sección 17](#17-pendientes-con-el-cliente) |
+| Demo en la nube | Supabase + FastAPI Cloud | ✅ API y base desplegadas con datos de prueba ([sección 15](#demo-en-la-nube-supabase--fastapi-cloud)) |
 | Página web pública | `apps/web` | 🟡 Páginas informativas hechas (inicio, habitaciones, sobre nosotros); falta conectarla a la API y el flujo de reservación |
 | Panel administrativo | `apps/dashboard` | ⏳ Proyecto creado, sin pantallas |
 | Tipos compartidos | `packages/shared-types` | ⏳ Creado, vacío |
@@ -453,14 +454,14 @@ uv run pytest
 ```
 Deben pasar todas, en unos segundos:
 ```
-tests/test_autenticacion.py .......                                      [ 11%]
-tests/test_borde.py .........                                            [ 25%]
-tests/test_estructura_bd.py ........                                     [ 38%]
-tests/test_permisos.py .................                                 [ 66%]
-tests/test_recursos_ajenos.py .....                                      [ 74%]
-tests/test_reglas.py .........                                           [ 88%]
+tests/test_autenticacion.py .......                                      [ 10%]
+tests/test_borde.py ...........                                          [ 28%]
+tests/test_estructura_bd.py ........                                     [ 40%]
+tests/test_permisos.py .................                                 [ 67%]
+tests/test_recursos_ajenos.py .....                                      [ 75%]
+tests/test_reglas.py .........                                           [ 89%]
 tests/test_reservaciones.py .......                                      [100%]
-============================== 62 passed in 6.0s ===============================
+============================== 64 passed in 6.0s ===============================
 ```
 Cada `.` es una prueba que pasó; una `F` es una que falló (abajo aparece cuál y por qué). Si `test_ciclo_completo_en_recepcion` sale con `s` (*skipped*), es porque hoy ya no quedan habitaciones libres en los datos de prueba: no es un error.
 
@@ -577,7 +578,8 @@ Todas van en el archivo `.env` de la **raíz** del proyecto. Las leen Docker (ba
 | `ENTORNO` | `desarrollo` | `desarrollo`, `pruebas` o `produccion`. En producción se ocultan `/docs` y `/openapi.json`, y no se ponen contraseñas de prueba |
 | `DB_HOST` | `127.0.0.1` | Dónde está PostgreSQL visto desde la API |
 | `DB_POOL_MIN` / `DB_POOL_MAX` | `2` / `10` | Conexiones abiertas a la base |
-| `PROXIES_CONFIABLES` | `0` | Cuántos proxies propios hay delante de la API (FastAPI Cloud, Nginx, Cloudflare). Con `1`, la IP del visitante se toma del último valor de `X-Forwarded-For`. En desarrollo, `0`. Nunca ponga más de los que hay: el visitante podría inventarse su IP |
+| `ENCABEZADO_IP` | (vacío) | Encabezado propio de la plataforma con la IP real del visitante, que el visitante no puede falsificar. Tiene prioridad sobre `PROXIES_CONFIABLES`. En FastAPI Cloud: `cf-connecting-ip`. En desarrollo, vacío |
+| `PROXIES_CONFIABLES` | `0` | Respaldo de `ENCABEZADO_IP`: cuántos proxies hay delante de la API. Con `N`, la IP se toma del valor `N` contando desde el final de `X-Forwarded-For`. En desarrollo, `0`; en FastAPI Cloud, `4`. Nunca ponga más de los que hay: el visitante podría inventarse su IP |
 | `JWT_SECRETO` | — (**obligatoria**) | Firma de los access tokens. Mínimo 32 caracteres, aleatoria. Si se cambia, se cierran todas las sesiones |
 | `JWT_MINUTOS_ACCESO` | `15` | Duración del access token |
 | `REFRESH_DIAS` | `7` | Duración del refresh token (la sesión) |
@@ -715,7 +717,7 @@ Acordadas con el cliente. La versión completa está en el documento de reglas d
 - **Contraseñas con Argon2id**, calculadas en la API: la base nunca recibe la contraseña.
 - **Access token corto (15 min) + refresh token rotativo** (7 días) guardado como hash. Reutilizar un refresh token cierra todas las sesiones del usuario.
 - **5 intentos fallidos** de inicio de sesión bloquean la cuenta 15 minutos. Con contraseña incorrecta la respuesta es siempre la misma, exista o no la cuenta, para que no se pueda averiguar qué correos están registrados.
-- **Límite de peticiones** por IP (y por correo en el inicio de sesión): 429 al pasarse. El contador vive en PostgreSQL, así que sirve igual con una o con varias copias de la API, y detrás de un proxy toma la IP real del visitante (`PROXIES_CONFIABLES`).
+- **Límite de peticiones** por IP (y por correo en el inicio de sesión): 429 al pasarse. El contador vive en PostgreSQL, así que sirve igual con una o con varias copias de la API, y detrás de un proxy toma la IP real del visitante (`ENCABEZADO_IP` o `PROXIES_CONFIABLES`), sin que el visitante pueda inventársela.
 - **Peticiones de hasta 1 MiB**, también cuando el cuerpo llega por partes (*chunked*). Máximo 4 cálculos de contraseña a la vez.
 - **El refresh token sale por el mismo canal por el que llegó:** un script en la web no puede sacarlo de la cookie `HttpOnly`.
 - **El enlace para definir contraseña** lleva el token después de `#`, así que no queda en los logs de ningún servidor.
@@ -723,7 +725,7 @@ Acordadas con el cliente. La versión completa está en el documento de reglas d
 - **Los stored procedures no corren como superusuario:** su dueño es `horiani_owner`, un rol sin inicio de sesión que solo controla esta base.
 - **Nadie más tiene permisos:** el script `080` quita cualquier permiso que no sea de nuestros roles. En Supabase eso cierra su API REST automática, que de otro modo dejaría ejecutar los stored procedures con su llave pública.
 - **Encabezados de seguridad:** `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` en `/auth` y HSTS con HTTPS.
-- **62 pruebas automáticas** revisan permisos por rol y por hotel, recursos ajenos, pagos, el borde HTTP (IP real, límites, tamaño), los tokens y la estructura y permisos de la base. Se corren con `uv run pytest`.
+- **64 pruebas automáticas** revisan permisos por rol y por hotel, recursos ajenos, pagos, el borde HTTP (IP real, límites, tamaño), los tokens y la estructura y permisos de la base. Se corren con `uv run pytest`.
 - **Pagos:** la reservación solo se confirma con el aviso de la pasarela firmado con HMAC-SHA256; el navegador no puede confirmar un pago.
 - **Doble clic y reintentos:** las operaciones de dinero usan `Idempotency-Key`, y la segunda llamada devuelve el resultado de la primera.
 - **El puerto de PostgreSQL** solo se publica en `127.0.0.1`.
@@ -742,7 +744,7 @@ El servidor de producción todavía no está definido. Lo mínimo que hay que ca
    - `COOKIE_SEGURA=true` (la API debe estar detrás de HTTPS).
    - `URL_API`, `URL_WEB` y `ORIGENES_CORS` con los dominios reales (`https://`).
    - `PASARELA=ninguna` mientras no haya BAC o VisaNet: la web y el panel funcionan, y el anticipo se cobra en el hotel. Cuando se integre la pasarela real, su nombre y `PASARELA_SECRETO_WEBHOOK`.
-   - `PROXIES_CONFIABLES=1` si hay un proxy delante (lo normal).
+   - La IP real del visitante: `ENCABEZADO_IP` si la plataforma tiene un encabezado propio (Cloudflare: `cf-connecting-ip`) y `PROXIES_CONFIABLES` con el número real de proxies. **Compruébelo** con la prueba de la demo (abajo, paso 6): si la API guarda una IP inventada, el límite de peticiones no sirve.
    - **Sin** `OPS_DB_USER` ni `OPS_DB_PASSWORD`: la API no los necesita, y si aparecen avisa en el log.
 2. Crear el primer administrador (la base empieza sin usuarios). Se hace **desde su computadora**, con un `.env` que apunte a la base de producción y tenga `OPS_DB_USER` / `OPS_DB_PASSWORD`:
    ```
@@ -755,6 +757,101 @@ El servidor de producción todavía no está definido. Lo mínimo que hay que ca
    - Puede haber varias copias de la API: el límite de peticiones vive en la base y cada tarea programada tiene un candado para correr una sola vez.
 
 > La API **no arranca** con `ENTORNO=produccion` y `PASARELA=simulada`, a propósito, para que nunca se acepten pagos falsos en producción. Use `PASARELA=ninguna`.
+
+### Demo en la nube: Supabase + FastAPI Cloud
+
+La demo corre con la base en **Supabase** (plan gratuito) y la API en **FastAPI Cloud** (plan Hobby), con datos de prueba. Así se montó, en orden.
+
+```mermaid
+flowchart LR
+    V["Visitante"] --> CF["Cloudflare"] --> IS["Proxies internos<br/>de FastAPI Cloud"] --> API["API<br/>(FastAPI Cloud)"]
+    API -->|"Session pooler, puerto 5432<br/>usuario horiani_app.ref"| SB[("PostgreSQL<br/>(Supabase)")]
+    PC["Su computadora"] -.->|"cargar_servidor.sh<br/>y semillas"| SB
+```
+
+**1. Crear el proyecto en Supabase**
+- Guardar la *Database password* que se genera: es `ADMIN_DB_PASSWORD`.
+- Región: la más cercana disponible (la demo quedó en `us-west-2`, Oregón).
+- **Desmarcar "Enable Data API"** y no activar el RLS automático. Si ya se creó, apagarlo en **Integrations → Data API**. No usamos la API REST de Supabase, y el script `080` de todos modos quita los permisos de `anon`, `authenticated` y `service_role`.
+- En **Connect → Session pooler** está la cadena de conexión: `postgresql://postgres.<ref>:[YOUR-PASSWORD]@<host>:5432/postgres`. El **ref** es lo que va después de `postgres.`, y el **host** lo que va entre `@` y `:5432`.
+
+**2. Llenar `.env.supabase`** (en la raíz; está en `.gitignore`)
+```
+cp .env.supabase.example .env.supabase
+```
+- `DB_HOST` es el host del pooler.
+- Los usuarios se escriben `<usuario>.<ref>`: `ADMIN_DB_USER=postgres.<ref>`, `API_DB_USER=horiani_app.<ref>`, `OPS_DB_USER=horiani_semillas.<ref>`. Así los pide el pooler de Supabase.
+- `API_DB_PASSWORD`, `OPS_DB_PASSWORD` y `CONTRASENA_DATOS_PRUEBA` **nuevos**, distintos a los de desarrollo. Esta última debe ser larga: la demo está en internet y los correos de prueba están en este README.
+- Formato estricto: `NOMBRE=valor`, sin espacios alrededor del `=`, sin comillas y sin `<` `>`.
+
+**3. Cargar la base** (desde la raíz)
+```
+bash db/cargar_servidor.sh .env.supabase
+```
+Ejecuta los scripts en el mismo orden que Docker. Si la computadora no tiene `psql`, usa el de la imagen `postgres:16` de Docker. Al final debe decir `Scripts aplicados: 31`. Solo funciona con una base vacía.
+
+**4. Contraseñas de los usuarios de prueba** (desde `apps/api`, en una línea)
+```
+(set -a; source ../../.env.supabase; set +a; uv run python -m app.semillas.usuarios_prueba)
+```
+Debe decir `90 usuarios de prueba recibieron la contraseña`. Los paréntesis hacen que las variables de Supabase solo valgan para ese comando.
+
+**Comprobación en el SQL Editor de Supabase:**
+```sql
+SELECT
+  (SELECT count(*) FROM version_esquema)                                         AS scripts,
+  (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+      AND proname LIKE 'sp\_%' AND pg_get_userbyid(proowner) = 'horiani_owner') AS sp_de_horiani_owner,
+  (SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+      AND has_function_privilege('anon', p.oid, 'EXECUTE'))                       AS funciones_abiertas_a_anon,
+  (SELECT count(*) FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace
+      AND c.relkind IN ('r','v') AND has_table_privilege('anon', c.oid, 'SELECT')) AS tablas_abiertas_a_anon,
+  (SELECT count(*) FROM usuario WHERE contrasena_hash IS NOT NULL)                AS usuarios_con_contrasena;
+```
+Debe dar **31 · 137 · 0 · 0 · 90**. Los dos ceros confirman que la llave pública de Supabase no puede tocar nada.
+
+**5. Desplegar la API** (desde `apps/api`)
+```
+uv run fastapi deploy
+```
+La primera vez abre el navegador para iniciar sesión, pide el team y crea la app. `pyproject.toml` ya trae `[tool.fastapi] entrypoint = "app.main:app"`, y `.fastapicloudignore` evita subir `.venv`, `tests` y `.env`. El primer despliegue falla porque faltan las variables, y eso es normal.
+
+Variables en el dashboard de FastAPI Cloud (**Environment Variables**):
+
+| Variable | Valor | |
+|---|---|---|
+| `API_DB_PASSWORD` | El de `.env.supabase` | **Secret** |
+| `JWT_SECRETO` | Nuevo | **Secret** |
+| `PASARELA_SECRETO_WEBHOOK` | Nuevo | **Secret** |
+| `ENTORNO` | `pruebas` | `/docs` visible y pasarela simulada |
+| `DB_HOST` | El host del pooler | |
+| `POSTGRES_PORT` / `POSTGRES_DB` | `5432` / `postgres` | |
+| `API_DB_USER` | `horiani_app.<ref>` | |
+| `DB_POOL_MIN` / `DB_POOL_MAX` | `1` / `5` | El pooler tiene pocas conexiones |
+| `COOKIE_SEGURA` | `true` | |
+| `URL_API` | `https://<app>.fastapicloud.dev` | |
+| `URL_WEB`, `ORIGENES_CORS` | Por ahora, los de `localhost` | Cambian cuando se despliegue la web |
+| `PASARELA` | `simulada` | |
+| `ENCABEZADO_IP` | `cf-connecting-ip` | La entrada de FastAPI Cloud es Cloudflare |
+| `PROXIES_CONFIABLES` | `4` | Respaldo: Cloudflare + 3 proxies internos |
+| `TAREAS_ACTIVAS` | `true` | |
+| `CARGAR_DATOS_PRUEBA` | `false` | Los datos ya están cargados |
+
+**No** van en la nube: `OPS_DB_*`, `ADMIN_DB_*` ni `CONTRASENA_DATOS_PRUEBA`.
+
+**6. Comprobar**
+1. `https://<app>.fastapicloud.dev/health` → `{"estado": "ok"}`. La primera petición tarda si la app estaba dormida.
+2. `/docs` → iniciar sesión con `admin@horiani.test` y la `CONTRASENA_DATOS_PRUEBA` de `.env.supabase`.
+3. **La IP no se puede inventar.** Desde la raíz, en una línea:
+   ```
+   (set -a; source .env.supabase; set +a; curl -s -o /dev/null -w "%{http_code}\n" -X POST https://<app>.fastapicloud.dev/api/v1/auth/iniciar-sesion -H "Content-Type: application/json" -H "X-Forwarded-For: 1.2.3.4" -d "{\"correo\":\"admin@horiani.test\",\"contrasena\":\"$CONTRASENA_DATOS_PRUEBA\"}")
+   ```
+   Después, en Supabase: `SELECT direccion_ip FROM token_refresco ORDER BY creado_en DESC LIMIT 1;`. Debe salir **su IP pública** (`curl -s https://ifconfig.me`), nunca `1.2.3.4`.
+
+> **Cómo se averiguó la configuración de la IP:** el `X-Forwarded-For` llega como `<lo que mande el visitante>, <IP real>, <Cloudflare>, <proxy Istio>, <proxy interno>`. FastAPI Cloud arranca la API confiando en ese encabezado y toma el **primer** valor, que el visitante puede inventar. Por eso no basta con `PROXIES_CONFIABLES=0`: con `1` o `2` sale una IP interna `10.130.x.x`. Cloudflare pone la IP real en `cf-connecting-ip` y rechaza (403, *error code: 1000*) cualquier petición que intente mandar ese encabezado.
+
+**Apagar la demo cuando no se use:** en Supabase, **Project Settings → General → Pause project**. Sin base, la API no arranca y nadie puede usarla. Para volver: **Resume project** en el Dashboard. El plan gratuito pausa solo un proyecto tras 7 días sin actividad, y un proyecto pausado se puede restaurar durante 1 año. La API en FastAPI Cloud baja sola a cero copias cuando no recibe tráfico, pero cualquiera que entre a la dirección la despierta.
 
 ---
 
@@ -809,7 +906,7 @@ Ninguno requiere cambiar la estructura de la base de datos: todos se configuran 
 | Bloqueo de cuenta usado como ataque (H-02: 5 intentos dejan fuera al dueño 15 minutos) | Cambiarlo por retraso progresivo o CAPTCHA requiere el frontend | Límite por IP y por correo |
 | Política de contraseñas (lista de contraseñas comunes, obligar a cambiar la temporal de los empleados) | Requiere cambios en el frontend y en el flujo de empleados | Mínimo 8 caracteres (12 para el administrador semilla) |
 | Recuperación de contraseña por autoservicio | Requiere servicio de correo | El personal genera un enlace de un solo uso |
-| Más pruebas (H-07): cupones, reembolsos, inventario, lavandería, limpieza, concurrencia | Se agregan módulo por módulo junto con la web | 62 pruebas de seguridad, reservaciones y estructura |
+| Más pruebas (H-07): cupones, reembolsos, inventario, lavandería, limpieza, concurrencia | Se agregan módulo por módulo junto con la web | 64 pruebas de seguridad, reservaciones y estructura |
 | Access token vigente 15 min después de cerrar sesión (H-10) | Ventana corta y aceptada | La desactivación de un usuario sí es inmediata |
 | Ronda 2 de la auditoría del 1 dic: H-13 (dos anticipos pendientes), H-17 (asignar limpieza), H-18, H-19 (nombres de archivos), H-20 y H-28 (rendimiento), H-22, H-25 a H-27, H-30 | Mejoras sin riesgo inmediato | — |
 
@@ -871,6 +968,18 @@ Ninguno requiere cambiar la estructura de la base de datos: todos se configuran 
 | `permission denied for function sp_seguridad_crear_administrador_semilla` | Se intentó con el usuario de la API | Es lo esperado: use el comando de semillas, que se conecta con `OPS_DB_USER` |
 | `/docs` responde 404 | `ENTORNO=produccion` oculta la documentación | Use `ENTORNO=desarrollo` en su computadora |
 | `La pasarela simulada no se permite en producción` | `ENTORNO=produccion` con `PASARELA=simulada` | Ver [sección 15](#15-puesta-en-producción) |
+
+### Despliegue (Supabase y FastAPI Cloud)
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `.env.supabase: línea 1: DB_HOST: orden no encontrada` | Espacios alrededor del `=` o finales de línea de Windows | `NOMBRE=valor` sin espacios. Para revisar: `head -n 1 .env.supabase \| cat -A` (debe terminar en `$`, no en `^M$`; si sale `^M`: `sed -i 's/\r$//' .env.supabase`) |
+| `cargar_servidor.sh` termina con `Scripts aplicados: 30` y no hay usuarios de prueba | `CARGAR_DATOS_PRUEBA` no era exactamente `true` | Corregirlo y cargar solo los datos, desde la raíz y en una línea: `(set -a; source .env.supabase; set +a; docker run --rm -v "$PWD/db/scripts:/scripts:ro" -e PGHOST="$DB_HOST" -e PGPORT="$POSTGRES_PORT" -e PGPASSWORD="$ADMIN_DB_PASSWORD" -e PGSSLMODE=require postgres:16 psql -U "$ADMIN_DB_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -f /scripts/semilla/datos_prueba.sql)`. Luego, el paso 4 |
+| `La base ya tiene version_esquema` | `cargar_servidor.sh` ya se corrió en esa base | Es a propósito, para no aplicar dos veces. Para empezar de cero, crear un proyecto nuevo en Supabase |
+| La API en la nube no arranca: `(ECIRCUITBREAKER) too many authentication failures` | `API_DB_USER` o `API_DB_PASSWORD` de FastAPI Cloud no coinciden con el rol en Supabase; el pooler bloquea tras varios intentos fallidos | Esperar 10-15 minutos. Probar desde la computadora con `psql -U horiani_app.<ref>`. Si la contraseña no es la del archivo: `ALTER ROLE horiani_app WITH PASSWORD '…';` en Supabase. Volver a crear el secreto en FastAPI Cloud, sin espacios ni comillas |
+| `PoolTimeout` en los logs de FastAPI Cloud | La base está pausada o el host no es el del Session pooler | Reanudar el proyecto en Supabase; revisar `DB_HOST` y `POSTGRES_PORT=5432` |
+| `token_refresco.direccion_ip` guarda `1.2.3.4` o una IP `10.130.x.x` | Falta `ENCABEZADO_IP=cf-connecting-ip` o `PROXIES_CONFIABLES` tiene otro número | Ver la tabla de variables del paso 5 y repetir la prueba del paso 6.3 |
+| `403` con `error code: 1000` al mandar `CF-Connecting-IP` | Cloudflare no deja falsificar ese encabezado | Es lo esperado |
 
 ### Frontend
 
