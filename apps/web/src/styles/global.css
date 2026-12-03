@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme static {
+  --color-marino-50: #f2f5fa;
+  --color-marino-100: #e1e8f3;
+  --color-marino-200: #c3d1e7;
+  --color-marino-300: #94acd3;
+  --color-marino-400: #5e7fb8;
+  --color-marino-500: #3c5f9c;
+  --color-marino-600: #2a4a82;
+  --color-marino-700: #1b3a6b;
+  --color-marino-800: #152e56;
+  --color-marino-900: #122850;
+  --color-marino-950: #0b1834;
+
+  --color-dorado-50: #fbf8ef;
+  --color-dorado-100: #f5edd5;
+  --color-dorado-200: #ebdaa9;
+  --color-dorado-300: #dfc277;
+  --color-dorado-400: #d4b25f;
+  --color-dorado-500: #c9a84c;
+  --color-dorado-600: #b8962f;
+  --color-dorado-700: #957726;
+  --color-dorado-800: #765e22;
+  --color-dorado-900: #5f4c1f;
+  --color-dorado-950: #362a0f;
+
+  --color-arena-50: #faf8f5;
+  --color-arena-100: #f3efe8;
+  --color-arena-200: #e6dfd3;
+  --color-arena-300: #d2c7b5;
+  --color-arena-400: #b3a48c;
+  --color-arena-500: #968670;
+  --color-arena-600: #7a6c59;
+  --color-arena-700: #625749;
+  --color-arena-800: #4a423a;
+  --color-arena-900: #2f2a25;
+  --color-arena-950: #1b1815;
+
+  --color-fondo: var(--color-arena-50);
+  --color-superficie: #ffffff;
+  --color-texto: var(--color-arena-950);
+  --color-texto-suave: var(--color-arena-700);
+  --color-borde: var(--color-arena-200);
+  --color-primario: var(--color-marino-700);
+  --color-primario-hover: var(--color-marino-800);
+  --color-acento: var(--color-dorado-500);
+  --color-acento-hover: var(--color-dorado-600);
+  --color-exito: #2f7d4f;
+  --color-error: #b3261e;
+
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-tarjeta: 1.25rem;
+  --radius-boton: 999px;
+  --shadow-suave: 0 1px 2px rgb(27 24 21 / 0.04), 0 8px 24px rgb(27 24 21 / 0.06);
+  --shadow-elevada: 0 2px 4px rgb(27 24 21 / 0.06), 0 20px 48px rgb(27 24 21 / 0.12);
+  --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --spacing-nav: 4.5rem; 
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-acento);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

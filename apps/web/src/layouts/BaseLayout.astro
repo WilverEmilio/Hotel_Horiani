@@ -1,43 +1,37 @@
 ---
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/inter";
+import "@tabler/icons-webfont/dist/tabler-icons.min.css";
+import "../styles/global.css";
 import NavBar from "../components/common/NavBar.astro";
-const { title, description } = Astro.props;
+
+interface Props {
+  title: string;
+  description: string;
+  noIndex?: boolean;
+}
+
+const { title, description, noIndex = false } = Astro.props;
+const tituloCompleto = title === "Hotel Horiani" ? title : `${title} · Hotel Horiani`;
 ---
 
-<html lang="en">
-    <head>
-        <meta charset="utf-8"/>
-        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-        <meta name="generator" content={Astro.generator}>
-        <meta name="description" content={description}>
-        
-        <title>{title}</title>
-        
-    </head>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#1b3a6b" />
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+    <title>{tituloCompleto}</title>
+  </head>
 
-    <body>
-      <NavBar/>
-      <main>
-        <slot></slot>
-      </main>
-    </body>
+  <body class="min-h-dvh">
+    <NavBar />
+    <main>
+      <slot />
+    </main>
+  </body>
 </html>
-
-<style is:global>
-  * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
-
-  body {
-    font-family: Arial, sans-serif;
-    background: #ffffff;
-    color: #1a1a1a;
-  }
-
-  main {
-
-  }
-</style>
