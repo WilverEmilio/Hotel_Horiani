@@ -1,0 +1,163 @@
+---
+/**
+ * Guía de estilos (TEMPORAL, solo para revisar el rediseño)
+ */
+
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { api, formatoQuetzales} from '../lib/api';
+
+const paletas = [
+    {nombre: 'marino', uso: 'Principal: botones, enlaces, enccabezados'},
+    {nombre: 'dorado', uso: 'Acento: detalles, bordes, insignias (no para texto sobre blanco)'},
+    {nombre: 'arena', uso: 'Neutros: fondos, bordes , texto secundario'},
+];
+
+const tonos = [ 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+let hoteles: Awaited<ReturnType<typeof api.hoteles>> = [];
+let tipos: Awaited<ReturnType<typeof api.tiposHabitacion>> = [];
+let errorApi = '';
+try {
+    hoteles = await api.hoteles();
+    if (hoteles[0]) tipos = await api.tiposHabitacion(hoteles[0].idHotel);
+} catch (e) {
+    errorApi = e instanceof Error ? e.message : String(e);
+}
+const tipo = tipos[0];
+---
+
+<BaseLayout title="Guía de estilos" description="Tokens de diseño de la web" noIndex>
+  <div class="mx-auto max-w-6xl px-6 pt-[calc(var(--spacing-nav)+3rem)] pb-24 space-y-20">
+    <header class="space-y-3">
+      <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Rediseño · tokens</p>
+      <h1 class="text-5xl md:text-6xl text-marino-900">Guía de estilos</h1>
+      <p class="max-w-2xl text-lg text-texto-suave">
+        Colores, tipografía y componentes base de la web. Página temporal: se borra antes de publicar.
+      </p>
+    </header>
+
+    <section class="space-y-8">
+      <h2 class="text-3xl text-marino-900">Colores</h2>
+      {
+        paletas.map((p) => (
+          <div class="space-y-3">
+            <div class="flex items-baseline gap-3">
+              <h3 class="text-xl capitalize">{p.nombre}</h3>
+              <span class="text-sm text-texto-suave">{p.uso}</span>
+            </div>
+            <div class="grid grid-cols-11 gap-2">
+              {tonos.map((t) => (
+                <div class="space-y-1">
+                  <div
+                    class="h-14 rounded-lg border border-black/5"
+                    style={`background: var(--color-${p.nombre}-${t})`}
+                  />
+                  <p class="text-center text-xs text-texto-suave">{t}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))
+      }
+    </section>
+
+    <section class="space-y-6">
+      <h2 class="text-3xl text-marino-900">Tipografía</h2>
+      <div class="grid gap-8 md:grid-cols-2">
+        <div class="space-y-3 rounded-tarjeta bg-superficie p-8 shadow-suave">
+          <p class="text-sm text-texto-suave">font-display · Fraunces</p>
+          <p class="font-display text-5xl text-marino-900">Descanso en Xela</p>
+          <p class="font-display text-2xl italic text-marino-700">Cuatro hoteles, un mismo cuidado</p>
+        </div>
+        <div class="space-y-3 rounded-tarjeta bg-superficie p-8 shadow-suave">
+          <p class="text-sm text-texto-suave">font-sans · Inter</p>
+          <p class="text-lg leading-relaxed">
+            Habitaciones cómodas, desayuno local y atención las 24 horas. La entrada es a cualquier hora y la
+            salida a las 11:00.
+          </p>
+          <p class="text-sm text-texto-suave">Texto secundario en arena-700.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-6">
+      <h2 class="text-3xl text-marino-900">Botones e íconos</h2>
+      <div class="flex flex-wrap items-center gap-4">
+        <a
+          href="#"
+          class="rounded-boton bg-primario px-6 py-3 font-medium text-white transition duration-300 ease-suave hover:bg-primario-hover"
+          >Reservar ahora</a
+        >
+        <a
+          href="#"
+          class="rounded-boton bg-acento px-6 py-3 font-medium text-marino-950 transition duration-300 ease-suave hover:bg-acento-hover"
+          >Ver habitaciones</a
+        >
+        <a
+          href="#"
+          class="rounded-boton border border-marino-700 px-6 py-3 font-medium text-marino-700 transition duration-300 ease-suave hover:bg-marino-50"
+          >Contactar</a
+        >
+        <span class="flex gap-4 text-2xl text-marino-700">
+          <i class="ti ti-wifi" aria-label="WiFi"></i>
+          <i class="ti ti-bath" aria-label="Baño privado"></i>
+          <i class="ti ti-device-tv" aria-label="TV"></i>
+          <i class="ti ti-sofa" aria-label="Sala"></i>
+        </span>
+      </div>
+    </section>
+    <section class="space-y-6">
+      <h2 class="text-3xl text-marino-900">Datos de la API</h2>
+      {
+        errorApi ? (
+          <p class="rounded-tarjeta border border-error/30 bg-error/5 p-6 text-error">
+            <i class="ti ti-alert-triangle mr-2" />
+            {errorApi}
+          </p>
+        ) : (
+          <div class="grid gap-8 md:grid-cols-[1fr_1.2fr]">
+            <ul class="space-y-3">
+              {hoteles.map((h) => (
+                <li class="rounded-tarjeta bg-superficie p-5 shadow-suave">
+                  <p class="font-display text-xl text-marino-900">{h.nombre}</p>
+                  <p class="text-sm text-texto-suave">
+                    {h.ciudad} · /hoteles/{h.slug}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {tipo && (
+              <article class="overflow-hidden rounded-tarjeta bg-superficie shadow-elevada">
+                {tipo.imagenes[0] && (
+                  <img
+                    src={tipo.imagenes[0].url}
+                    alt={tipo.imagenes[0].textoAlternativo ?? tipo.nombre}
+                    class="aspect-[16/10] w-full object-cover"
+                  />
+                )}
+                <div class="space-y-4 p-6">
+                  <div class="flex items-baseline justify-between gap-4">
+                    <h3 class="text-2xl text-marino-900">{tipo.nombre}</h3>
+                    <p class="whitespace-nowrap">
+                      <span class="font-display text-2xl text-marino-700">{formatoQuetzales(tipo.precioBase)}</span>
+                      <span class="text-sm text-texto-suave"> / noche</span>
+                    </p>
+                  </div>
+                  <p class="text-texto-suave">{tipo.descripcion}</p>
+                  <ul class="flex flex-wrap gap-2">
+                    {tipo.servicios.map((s) => (
+                      <li class="flex items-center gap-1.5 rounded-boton bg-arena-100 px-3 py-1 text-sm">
+                        <i class={`ti ${s.icono ?? "ti-check"} text-marino-700`} />
+                        {s.nombre}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            )}
+          </div>
+        )
+      }
+    </section>
+  </div>
+</BaseLayout>
