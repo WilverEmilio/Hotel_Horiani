@@ -1,5 +1,5 @@
 const URL_API = (
-    import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8000'
+    import.meta.env.PUBLIC_API_URL ?? 'http://127.0.0.1:8000/'
 ).replace(/\/+$/, "");
 
 export interface Image{
@@ -87,8 +87,13 @@ async function obtener<T>(ruta: string): Promise<T> {
     return cuerpo.datos;
 }
 
+let cacheHoteles: Promise<Hotel[]> | undefined;
+
 export const api = {
-  hoteles: () => obtener<Hotel[]>("/publico/hoteles"),
+  hhoteles: () => {
+    if (!import.meta.env.PROD) return obtener<Hotel[]>("/publico/hoteles");
+    return (cacheHoteles ??= obtener<Hotel[]>("/publico/hoteles"));
+  },
 
   hotel: (slug: string) => obtener<HotelDetalle>(`/publico/hoteles/${encodeURIComponent(slug)}`),
 

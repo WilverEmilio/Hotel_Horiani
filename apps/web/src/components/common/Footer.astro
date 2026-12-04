@@ -1,0 +1,108 @@
+---
+import {Image} from 'astro:assets';
+import LogoHH from '../../assets/images/HHLogo.png';
+import {api, type Hotel} from '../../lib/api';
+
+let hoteles: Hotel[] = [];
+try {
+    hoteles = await api.hoteles();
+} catch {
+
+}
+
+const principal = hoteles[0];
+
+const ENLACES = [
+    {ruta: '/hoteles', nombre: 'Hoteles'},
+    {ruta: '/habitaciones', nombre: 'Habitaciones'},
+    {ruta: '/sobre-nosotros', nombre: 'Sobre Nosotros'},
+    {ruta: '/galeria', nombre: 'Galeria'},
+    {ruta: '/contacto', nombre: 'Contacto'},
+    {ruta: '/reservar', nombre: 'Reservar'},
+];
+
+const anio = new Date().getFullYear();
+---
+
+<footer class="bg-marino-950 text-white/70">
+  <div class="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-2 md:px-8 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+    <div class="space-y-5">
+      <Image src={LogoHH} alt="Hotel Horiani" class="h-12 w-auto brightness-0 invert" />
+      <p class="max-w-xs leading-relaxed">Descansa, disfruta y vive una experiencia única.</p>
+    </div>
+    {
+      hoteles.length > 0 && (
+        <div>
+          <h2 class="mb-5 font-sans text-sm font-semibold uppercase tracking-[0.18em] text-dorado-400">
+            Nuestros hoteles
+          </h2>
+          <ul class="space-y-3">
+            {hoteles.map((h) => (
+              <li>
+                <a href={`/hoteles/${h.slug}`} class="transition-colors hover:text-white">
+                  {h.nombre}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+
+    <div>
+      <h2 class="mb-5 font-sans text-sm font-semibold uppercase tracking-[0.18em] text-dorado-400">Explorar</h2>
+      <ul class="space-y-3">
+        {
+          ENLACES.map(({ ruta, nombre }) => (
+            <li>
+              <a href={ruta} class="transition-colors hover:text-white">
+                {nombre}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    {
+      principal && (
+        <div>
+          <h2 class="mb-5 font-sans text-sm font-semibold uppercase tracking-[0.18em] text-dorado-400">Contacto</h2>
+          <ul class="space-y-4">
+            <li class="flex gap-3">
+              <i class="ti ti-map-pin mt-0.5 text-lg text-dorado-400" aria-hidden="true" />
+              <span>
+                {principal.direccion}, {principal.ciudad}
+              </span>
+            </li>
+            {principal.telefono && (
+              <li class="flex gap-3">
+                <i class="ti ti-phone mt-0.5 text-lg text-dorado-400" aria-hidden="true" />
+                <a href={`tel:${principal.telefono.replace(/[^\d+]/g, "")}`} class="hover:text-white">
+                  {principal.telefono}
+                </a>
+              </li>
+            )}
+            {principal.correo && (
+              <li class="flex gap-3">
+                <i class="ti ti-mail mt-0.5 text-lg text-dorado-400" aria-hidden="true" />
+                <a href={`mailto:${principal.correo}`} class="break-all hover:text-white">
+                  {principal.correo}
+                </a>
+              </li>
+            )}
+          </ul>
+        </div>
+      )
+    }
+  </div>
+
+  <div class="border-t border-white/10">
+    <div
+      class="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-sm text-white/50 md:flex-row md:justify-between md:px-8"
+    >
+      <p>© {anio} Hotel Horiani. Todos los derechos reservados.</p>
+      <p>Entrada a cualquier hora · Salida a las 11:00</p>
+    </div>
+  </div>
+</footer>
