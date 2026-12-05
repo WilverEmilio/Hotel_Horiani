@@ -1,0 +1,71 @@
+---
+import CountUp from "../sobre/CountUp";
+
+interface Props {
+  cantidadHoteles: number;
+}
+
+const { cantidadHoteles } = Astro.props;
+
+const CIFRAS = [
+  { numero: 15, sufijo: "+", texto: "años de experiencia" },
+  { numero: cantidadHoteles, sufijo: "", texto: cantidadHoteles === 1 ? "hotel" : "hoteles" },
+  { numero: 24, sufijo: " h", texto: "de atención en recepción" },
+];
+---
+
+<section class="bg-fondo py-24 md:py-32">
+  <div class="mx-auto grid max-w-7xl items-center gap-14 px-5 md:px-8 lg:grid-cols-2 lg:gap-20">
+    <div class="space-y-8">
+      <div class="space-y-4">
+        <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Quiénes somos</p>
+        <h2 class="text-4xl text-marino-900 md:text-5xl">Acerca de nosotros</h2>
+      </div>
+      <div class="space-y-5 text-lg leading-relaxed text-texto-suave">
+        <p>
+          En el Hotel Horiani, nos enorgullece ofrecer a nuestros huéspedes una experiencia única y memorable. Desde
+          nuestra fundación, hemos trabajado arduamente para crear un ambiente acogedor y elegante, donde cada detalle
+          está cuidadosamente diseñado para brindar comodidad y satisfacción.
+        </p>
+        <p>
+          Nuestro equipo de profesionales altamente capacitados se dedica a proporcionar un servicio excepcional,
+          asegurando que cada estancia sea placentera y sin preocupaciones. Nos esforzamos por superar las expectativas
+          de nuestros huéspedes, ofreciendo instalaciones modernas, servicios de calidad y una atención personalizada.
+        </p>
+      </div>
+
+      <dl class="grid grid-cols-3 gap-4 border-y border-borde py-8">
+        {
+          CIFRAS.map((c) => (
+            <div class="space-y-1">
+              <dt class="sr-only">{c.texto}</dt>
+              <dd class="font-display text-4xl text-marino-700 md:text-5xl">
+                <CountUp client:visible to={c.numero} duration={2} />
+                {c.sufijo}
+              </dd>
+              <dd class="text-sm text-texto-suave">{c.texto}</dd>
+            </div>
+          ))
+        }
+      </dl>
+
+      <a
+        href="/sobre-nosotros"
+        class="group/enlace inline-flex items-center gap-2 font-medium text-marino-700"
+      >
+        Conocer más de nosotros
+        <i class="ti ti-arrow-right transition-transform duration-300 group-hover/enlace:translate-x-1" aria-hidden="true"></i>
+      </a>
+    </div>
+
+    <div class="relative mx-auto w-full max-w-lg lg:max-w-none">
+      <div class="absolute -bottom-4 -left-4 h-full w-full rounded-tarjeta border-2 border-acento md:-bottom-6 md:-left-6"></div>
+      <img
+        src="/images/Preview/Parqueo.jpg"
+        alt="Entrada y parqueo del Hotel Horiani"
+        loading="lazy"
+        class="relative aspect-[4/5] w-full rounded-tarjeta object-cover shadow-elevada"
+      />
+    </div>
+  </div>
+</section>

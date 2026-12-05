@@ -3,8 +3,9 @@ import  BaseLayout  from "../layouts/BaseLayout.astro";
 import  Portada  from "../components/inicio/Portada.astro";
 import  NuestrosHoteles  from "../components/inicio/NuestrosHoteles.astro";
 import  HabitacioensDestacadas  from "../components/inicio/HabitacioensDestacadas.astro";
-import  SobrePreiew  from "../components/home/SobrePreiew.astro";
-import  Servicios  from "../components/servicio/servicios.astro";
+import  Nosotros from "../components/inicio/Nosotros.astro";
+import  ServiciosHotel  from "../components/inicio/ServiciosHotel.astro";
+import  LlamadaReservar  from "../components/inicio/LlamadaReservar.astro";
 import  {api, agruparContenido } from '../lib/api';
 
 const hoteles = await api.hoteles();
@@ -23,6 +24,7 @@ const descripcion = `${titulo}: ${subtitulo}`;
   <Portada titulo={titulo} subtitulo={subtitulo} fotos={principal.carrusel} cantidadHoteles={hoteles.length} />
   <NuestrosHoteles hoteles={hoteles}/>
   <HabitacioensDestacadas tipos={tipos} nombreHotel={principal.nombre} />
-  <SobrePreiew />
-  <Servicios />
+  <ServiciosHotel />
+  <Nosotros cantidadHoteles={hoteles.length} />
+  <LlamadaReservar />
 </BaseLayout>

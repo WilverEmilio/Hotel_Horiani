@@ -1,0 +1,68 @@
+---
+interface Props {
+    tamano?: number;
+    opacidad?: number;
+    cantidad?: number;
+    color?: string;
+}
+
+const {tamano = 210, opacidad = 0.24, cantidad = 8, color = 'var(--color-dorado-400)'} = Astro.props
+const circulos = Array.from({
+    length: cantidad
+}, (_, i)=> ({
+    i,
+    lado: tamano + i * 70,
+    opacidad: Math.max(opacidad- i * 0.03, 0.02),
+    retrado: `${i * 0.06}s`,
+}));
+---
+
+<div class="ondas" aria-hidden="true" style={`--color-onda: ${color}`}>
+  {
+    circulos.map((c) => (
+      <div
+        class="onda"
+        style={`--i: ${c.i}; width: ${c.lado}px; height: ${c.lado}px; opacity: ${c.opacidad}; animation-delay: ${c.retrado};`}
+      />
+    ))
+  }
+</div>
+
+<style>
+  .ondas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    overflow: hidden;
+    mask-image: radial-gradient(circle at center, white 30%, transparent 75%);
+  }
+
+  .onda {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 9999px;
+    border: 1px solid var(--color-onda);
+    background: color-mix(in srgb, var(--color-onda) 25%, transparent);
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+    transform: translate(-50%, -50%) scale(1);
+    animation: onda var(--duracion, 2s) ease calc(var(--i, 0) * 0.2s) infinite;
+  }
+
+  @keyframes onda {
+    0%,
+    100% {
+      transform: translate(-50%, -50%) scale(1);
+    }
+    50% {
+      transform: translate(-50%, -50%) scale(0.9);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .onda {
+      animation: none;
+    }
+  }
+</style>
