@@ -1,9 +1,10 @@
 ---
 import  BaseLayout  from "../layouts/BaseLayout.astro";
 import  Portada  from "../components/inicio/Portada.astro";
+import  NuestrosHoteles  from "../components/inicio/NuestrosHoteles.astro";
+import  HabitacioensDestacadas  from "../components/inicio/HabitacioensDestacadas.astro";
 import  SobrePreiew  from "../components/home/SobrePreiew.astro";
 import  Servicios  from "../components/servicio/servicios.astro";
-import  HabitacionesPreview  from "../components/home/habitacionesPreview.astro";
 import  {api, agruparContenido } from '../lib/api';
 
 const hoteles = await api.hoteles();
@@ -11,6 +12,7 @@ const principal = await api.hotel(hoteles[0].slug);
 const contenido = agruparContenido(
 	await api.contenido(principal.slug, 'inicio')
 	)
+const tipos = await api.tiposHabitacion(principal.idHotel);
 const titulo = String(contenido.hero?.titulo ?? 'Hotel Horiani')
 const subtitulo = String(contenido.hero?.subtitulo ?? 'Descansa, disfruta y vive una experiencia única')
 const descripcion = `${titulo}: ${subtitulo}`;
@@ -19,7 +21,8 @@ const descripcion = `${titulo}: ${subtitulo}`;
 
 <BaseLayout title="Hotel Horiani" description={descripcion} navTransparent>
   <Portada titulo={titulo} subtitulo={subtitulo} fotos={principal.carrusel} cantidadHoteles={hoteles.length} />
+  <NuestrosHoteles hoteles={hoteles}/>
+  <HabitacioensDestacadas tipos={tipos} nombreHotel={principal.nombre} />
   <SobrePreiew />
   <Servicios />
-  <HabitacionesPreview />
 </BaseLayout>

@@ -1,0 +1,108 @@
+---
+import {api, formatoQuetzales, type Hotel} from '../../lib/api';
+
+interface Props {
+    hoteles: Hotel[]
+}
+
+const {hoteles} = Astro.props;
+
+const tarjetas = await Promise.all(
+    hoteles.map(async (h)=> {
+        const [detalle, tipos] = await Promise.all([
+            api.hotel(h.slug),
+            api.tiposHabitacion(h.idHotel)
+        ]);
+        const precios = tipos.map((t) => t.precioBase);
+        return {
+            ...h,
+            foto: detalle.carrusel[0] ?? detalle.galeria[0] ?? null,
+            desde: precios.length ? Math.min(...precios) : null,
+        };
+    }),
+);
+
+const NUMEROS = ["", "Un", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"];
+const cantidad = NUMEROS[hoteles.length] ?? String(hoteles.length);
+---
+
+<section id="hoteles" class="scroll-mt-nav bg-fondo py-24 md:py-32">
+  <div class="mx-auto max-w-7xl px-5 md:px-8">
+    <header class="mb-14 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <div class="max-w-2xl space-y-4">
+        <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Nuestros hoteles</p>
+        <h2 class="text-4xl text-marino-900 md:text-5xl">
+          {`${cantidad} ${hoteles.length === 1 ? "hotel" : "hoteles"}`}, un mismo cuidado
+        </h2>
+      </div>
+      <p class="max-w-md text-lg text-texto-suave">
+        Elija el que le quede más cerca: en todos encontrará la misma atención y comodidad.
+      </p>
+    </header>
+
+    <ul class="grid gap-8 md:grid-cols-2">
+      {
+        tarjetas.map((h) => (
+          <li>
+            <a
+              href={`/hoteles/${h.slug}`}
+              class="group/tarjeta block overflow-hidden rounded-tarjeta bg-superficie shadow-suave transition duration-500 ease-suave
+                     hover:-translate-y-1 hover:shadow-elevada"
+            >
+              <div class="relative aspect-[16/10] overflow-hidden bg-marino-900">
+                {h.foto ? (
+                  <img
+                    src={h.foto.url}
+                    alt={h.foto.textoAlternativo ?? h.nombre}
+                    loading="lazy"
+                    class="size-full object-cover transition duration-700 ease-suave group-hover/tarjeta:scale-105"
+                  />
+                ) : (
+                  <div class="grid size-full place-items-center bg-gradient-to-br from-marino-800 to-marino-950 text-marino-300">
+                    <div class="flex flex-col items-center gap-2">
+                      <i class="ti ti-building text-5xl" aria-hidden="true" />
+                      <span class="text-sm">Fotos próximamente</span>
+                    </div>
+                  </div>
+                )}
+                {h.desde !== null && (
+                  <p class="absolute top-4 right-4 rounded-boton bg-superficie/90 px-4 py-1.5 text-sm text-texto backdrop-blur-sm">
+                    Desde <span class="font-semibold text-marino-700">{formatoQuetzales(h.desde)}</span> / noche
+                  </p>
+                )}
+              </div>
+
+              <div class="space-y-4 p-6 md:p-8">
+                <div class="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 class="text-2xl text-marino-900 md:text-3xl">{h.nombre}</h3>
+                    <p class="mt-1 text-texto-suave">{h.ciudad}</p>
+                  </div>
+                  <span
+                    class="grid size-11 shrink-0 place-items-center rounded-full border border-borde text-xl text-marino-700
+                           transition duration-300 group-hover/tarjeta:border-acento group-hover/tarjeta:bg-acento group-hover/tarjeta:text-marino-950"
+                    aria-hidden="true"
+                  >
+                    <i class="ti ti-arrow-up-right" />
+                  </span>
+                </div>
+                <ul class="space-y-2 text-sm text-texto-suave">
+                  <li class="flex items-center gap-2">
+                    <i class="ti ti-map-pin text-base text-dorado-700" aria-hidden="true" />
+                    {h.direccion}
+                  </li>
+                  {h.telefono && (
+                    <li class="flex items-center gap-2">
+                      <i class="ti ti-phone text-base text-dorado-700" aria-hidden="true" />
+                      {h.telefono}
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
