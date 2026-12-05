@@ -1,0 +1,56 @@
+---
+interface Props {
+    antetitulo: string;
+    titulo: string;
+    descripcion?: string;
+    foto?: {
+        url: string;
+        textoAlternativo: string | null
+    } | null;
+}
+const {antetitulo, titulo, descripcion, foto} = Astro.props;
+---
+
+<section class="relative isolate overflow-hidden bg-marino-950 pt-nav text-white">
+  {
+    foto && (
+      <img
+        src={foto.url}
+        alt=""
+        aria-hidden="true"
+        class="absolute inset-0 -z-20 size-full object-cover opacity-40"
+      />
+    )
+  }
+  <div class="absolute inset-0 -z-10 bg-gradient-to-b from-marino-950/60 via-marino-950/70 to-marino-950"></div>
+
+  <div class="mx-auto max-w-7xl px-5 pt-20 pb-16 md:px-8 md:pt-28 md:pb-24">
+    <p class="animar-entrada mb-4 text-sm font-semibold uppercase tracking-[0.25em] text-dorado-400">
+      {antetitulo}
+    </p>
+    <h1 class="animar-entrada max-w-4xl text-5xl leading-[1.05] font-medium [animation-delay:100ms] md:text-7xl">
+      {titulo}
+    </h1>
+    {
+      descripcion && (
+        <p class="animar-entrada mt-6 max-w-2xl text-lg text-white/75 [animation-delay:200ms] md:text-xl">
+          {descripcion}
+        </p>
+      )
+    }
+    <slot />
+  </div>
+</section>
+
+<style>
+  .animar-entrada {
+    animation: entrada 0.9s var(--ease-suave) both;
+  }
+  @keyframes entrada {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .animar-entrada { animation: none; }
+  }
+</style>

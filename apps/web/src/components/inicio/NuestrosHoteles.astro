@@ -2,10 +2,11 @@
 import {api, formatoQuetzales, type Hotel} from '../../lib/api';
 
 interface Props {
-    hoteles: Hotel[]
+    hoteles: Hotel[];
+    encabezado?: boolean;
 }
 
-const {hoteles} = Astro.props;
+const {hoteles, encabezado=true} = Astro.props;
 
 const tarjetas = await Promise.all(
     hoteles.map(async (h)=> {
@@ -28,6 +29,7 @@ const cantidad = NUMEROS[hoteles.length] ?? String(hoteles.length);
 
 <section id="hoteles" class="scroll-mt-nav bg-fondo py-24 md:py-32">
   <div class="mx-auto max-w-7xl px-5 md:px-8">
+    {encabezado && ( 
     <header data-revelar class="mb-14 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
       <div class="max-w-2xl space-y-4">
         <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Nuestros hoteles</p>
@@ -39,6 +41,7 @@ const cantidad = NUMEROS[hoteles.length] ?? String(hoteles.length);
         Elija el que le quede más cerca: en todos encontrará la misma atención y comodidad.
       </p>
     </header>
+    )}
 
     <ul data-revelar-hijos class="grid gap-8 md:grid-cols-2">
       {

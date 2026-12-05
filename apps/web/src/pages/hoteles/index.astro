@@ -1,0 +1,29 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import EncabezadoPagina  from "../../components/ui/EncabezadoPagina.astro";
+import NuestrosHoteles  from "../../components/inicio/NuestrosHoteles.astro";
+import LlamadaReservar  from "../../components/inicio/LlamadaReservar.astro";
+import {api} from '../../lib/api';
+
+const hoteles = await api.hoteles();
+const principal = await api.hotel(hoteles[0].slug);
+
+const NUMEROS = ["", "Un", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"];
+const cantidad = NUMEROS[hoteles.length] ?? String(hoteles.length);
+const titulo = `${cantidad} ${hoteles.length === 1 ? "hotel" : "hoteles"}, un mismo cuidado`;
+---
+
+<BaseLayout
+  title="Hoteles"
+  description={`Conozca los ${hoteles.length} hoteles de Hotel Horiani: ubicación, teléfono y precios desde la tarifa más baja.`}
+  navTransparent
+>
+  <EncabezadoPagina
+    antetitulo="Nuestros hoteles"
+    titulo={titulo}
+    descripcion="Elija el que le quede más cerca: en todos encontrará la misma atención y comodidad."
+    foto={principal.carrusel[0] ?? null}
+  />
+  <NuestrosHoteles hoteles={hoteles} encabezado={false} />
+  <LlamadaReservar />
+</BaseLayout>
