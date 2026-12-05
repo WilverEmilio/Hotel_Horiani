@@ -23,7 +23,7 @@ const SERVICIOS = [
 
 <section id="servicios" class="scroll-mt-nav bg-marino-950 py-24 text-white md:py-32">
   <div class="mx-auto max-w-7xl px-5 md:px-8">
-    <header class="mx-auto mb-16 max-w-2xl space-y-4 text-center">
+    <header data-revelar class="mx-auto mb-16 max-w-2xl space-y-4 text-center">
       <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-400">Servicios</p>
       <h2 class="text-4xl md:text-5xl">Pensados para su comodidad</h2>
       <p class="text-lg text-white/70">
@@ -32,7 +32,7 @@ const SERVICIOS = [
       </p>
     </header>
 
-    <ul class="grid gap-6 md:grid-cols-3">
+    <ul data-revelar-hijos class="grid gap-6 md:grid-cols-3">
       {
         SERVICIOS.map((s) => (
           <li

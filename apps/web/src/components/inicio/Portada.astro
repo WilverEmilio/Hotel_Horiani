@@ -1,5 +1,6 @@
 ---
 import type {Imagen} from '../../lib/api';
+import SplitText from '../ui/SplitText';
 
 interface Props {
     titulo: string;
@@ -39,9 +40,17 @@ const imagenes: Imagen[] = fotos.length
     <p class="animar-entrada mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-dorado-400">
       Bienvenido a
     </p>
-    <h1 class="animar-entrada max-w-4xl text-6xl leading-[0.95] font-medium [animation-delay:120ms] md:text-8xl">
-      {titulo}
-    </h1>
+    <SplitText
+      client:load
+      text={titulo}
+      tag="h1"
+      textAlign="left"
+      splitType="chars"
+      delay={45}
+      duration={1.1}
+      className="block max-w-4xl pb-2 text-6xl leading-[1.05] font-medium md:text-8xl"
+    />
+    <noscript><style>.split-parent { visibility: visible !important; }</style></noscript>
     <p class="animar-entrada mt-6 max-w-xl text-lg text-white/80 [animation-delay:240ms] md:text-xl">
       {subtitulo}
     </p>

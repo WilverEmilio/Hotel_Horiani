@@ -28,7 +28,7 @@ const cantidad = NUMEROS[hoteles.length] ?? String(hoteles.length);
 
 <section id="hoteles" class="scroll-mt-nav bg-fondo py-24 md:py-32">
   <div class="mx-auto max-w-7xl px-5 md:px-8">
-    <header class="mb-14 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <header data-revelar class="mb-14 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
       <div class="max-w-2xl space-y-4">
         <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Nuestros hoteles</p>
         <h2 class="text-4xl text-marino-900 md:text-5xl">
@@ -40,7 +40,7 @@ const cantidad = NUMEROS[hoteles.length] ?? String(hoteles.length);
       </p>
     </header>
 
-    <ul class="grid gap-8 md:grid-cols-2">
+    <ul data-revelar-hijos class="grid gap-8 md:grid-cols-2">
       {
         tarjetas.map((h) => (
           <li>
