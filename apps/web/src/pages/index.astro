@@ -1,16 +1,25 @@
 ---
-const title = "Hotel Horiani"
-const description = "Bienvenido a la página web del Hotel Horiani, donde la comodidad y el lujo se encuentran en un entorno agradable."
-import BaseLayout from "../layouts/BaseLayout.astro"
-import HeroBanner from "../components/home/HeroBanner.astro"
-import SobrePreiew from "../components/home/SobrePreiew.astro"
-import ServiciosPreview from "../components/servicio/servicios.astro"
-import HabitacionesPreview from "../components/home/habitacionesPreview.astro"
+import  BaseLayout  from "../layouts/BaseLayout.astro";
+import  Portada  from "../components/inicio/Portada.astro";
+import  SobrePreiew  from "../components/home/SobrePreiew.astro";
+import  Servicios  from "../components/servicio/servicios.astro";
+import  HabitacionesPreview  from "../components/home/habitacionesPreview.astro";
+import  {api, agruparContenido } from '../lib/api';
+
+const hoteles = await api.hoteles();
+const principal = await api.hotel(hoteles[0].slug);
+const contenido = agruparContenido(
+	await api.contenido(principal.slug, 'inicio')
+	)
+const titulo = String(contenido.hero?.titulo ?? 'Hotel Horiani')
+const subtitulo = String(contenido.hero?.subtitulo ?? 'Descansa, disfruta y vive una experiencia única')
+const descripcion = `${titulo}: ${subtitulo}`;
 ---
 
-<BaseLayout title={title} description={description} navTransparent>
-	<HeroBanner/>
-	<SobrePreiew/>
-	<ServiciosPreview/>
-	<HabitacionesPreview/>
+
+<BaseLayout title="Hotel Horiani" description={descripcion} navTransparent>
+  <Portada titulo={titulo} subtitulo={subtitulo} fotos={principal.carrusel} cantidadHoteles={hoteles.length} />
+  <SobrePreiew />
+  <Servicios />
+  <HabitacionesPreview />
 </BaseLayout>

@@ -1,0 +1,106 @@
+---
+import type {Imagen} from '../../lib/api';
+
+interface Props {
+    titulo: string;
+    subtitulo: string;
+    fotos: Imagen[];
+    cantidadHoteles: number;
+}
+
+const { titulo, subtitulo, fotos, cantidadHoteles} = Astro.props;
+const imagenes: Imagen[] = fotos.length
+    ? fotos
+    : [{
+        url: '/images/hero/ParqueoCA.jpeg',
+        textoAlternativo: 'Entrada del Hotel Horiani'
+    }]
+---
+
+<section class="relative isolate flex min-h-[640px] h-svh items-end overflow-hidden bg-marino-950 text-white">
+  <div id="portada-fotos" class="absolute inset-0 -z-10">
+    {
+      imagenes.map((img, i) => (
+        <img
+          src={img.url}
+          alt={img.textoAlternativo ?? ""}
+          loading={i === 0 ? "eager" : "lazy"}
+          fetchpriority={i === 0 ? "high" : "auto"}
+          data-activa={String(i === 0)}
+          class="absolute inset-0 size-full scale-105 object-cover opacity-0 transition-[opacity,transform] duration-[1500ms] ease-suave
+                 data-[activa=true]:scale-100 data-[activa=true]:opacity-100"
+        />
+      ))
+    }
+    <div class="absolute inset-0 bg-gradient-to-t from-marino-950/90 via-marino-950/35 to-marino-950/50"></div>
+  </div>
+
+  <div class="mx-auto w-full max-w-7xl px-5 pb-16 md:px-8 md:pb-24">
+    <p class="animar-entrada mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-dorado-400">
+      Bienvenido a
+    </p>
+    <h1 class="animar-entrada max-w-4xl text-6xl leading-[0.95] font-medium [animation-delay:120ms] md:text-8xl">
+      {titulo}
+    </h1>
+    <p class="animar-entrada mt-6 max-w-xl text-lg text-white/80 [animation-delay:240ms] md:text-xl">
+      {subtitulo}
+    </p>
+
+    <div class="animar-entrada mt-10 flex flex-wrap gap-3 [animation-delay:360ms]">
+      <a
+        href="/reservar"
+        class="rounded-boton bg-acento px-7 py-3.5 font-semibold text-marino-950 transition duration-300 ease-suave
+               hover:-translate-y-0.5 hover:bg-acento-hover"
+      >
+        Reservar ahora
+      </a>
+      <a
+        href="#hoteles"
+        class="rounded-boton border border-white/40 px-7 py-3.5 font-medium text-white backdrop-blur-sm transition duration-300
+               ease-suave hover:border-white hover:bg-white/10"
+      >
+        Conocer los hoteles
+      </a>
+    </div>
+
+    <ul
+      class="animar-entrada mt-14 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/15 pt-6 text-sm text-white/70 [animation-delay:480ms]"
+    >
+      <li class="flex items-center gap-2">
+        <i class="ti ti-building text-lg text-dorado-400" aria-hidden="true"></i>
+        {cantidadHoteles} {cantidadHoteles === 1 ? "hotel" : "hoteles"}
+      </li>
+      <li class="flex items-center gap-2">
+        <i class="ti ti-clock text-lg text-dorado-400" aria-hidden="true"></i> Entrada a cualquier hora
+      </li>
+      <li class="flex items-center gap-2">
+        <i class="ti ti-door-exit text-lg text-dorado-400" aria-hidden="true"></i> Salida a las 11:00
+      </li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .animar-entrada {
+    animation: entrada 900ms var(--ease-suave) both;
+  }
+  @keyframes entrada {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+</style>
+
+<script>
+  const fotos = [...document.querySelectorAll<HTMLImageElement>("#portada-fotos img")];
+  const menosMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (fotos.length > 1 && !menosMovimiento) {
+    let actual = 0;
+    setInterval(() => {
+      fotos[actual].dataset.activa = "false";
+      actual = (actual + 1) % fotos.length;
+      fotos[actual].dataset.activa = "true";
+    }, 6000);
+  }
+</script>
