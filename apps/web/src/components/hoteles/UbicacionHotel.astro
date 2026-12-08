@@ -1,0 +1,90 @@
+---
+import type { Hotel, HotelDetalle } from "../../lib/api";
+interface Props {
+    hotel: HotelDetalle;
+}
+
+const  {hotel} = Astro.props;
+
+const busqueda = `${hotel.nombre}, ${hotel.direccion}, ${hotel.ciudad}, Guatemala`
+const urlMapa  = `https://maps.google.com/maps?q=${encodeURIComponent(busqueda)}&hl=es&z=16&output=embed`;
+const urlComoLlegar = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(busqueda)}`;
+const horaSalida = hotel.horaCheckout.slice(0,5);
+---
+
+<section id="ubicacion" class="scroll-mt-nav bg-fondo py-24 md:py-32">
+  <div class="mx-auto max-w-7xl px-5 md:px-8">
+    <header data-revelar class="mb-14 max-w-2xl space-y-4">
+      <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Ubicación</p>
+      <h2 class="text-4xl text-marino-900 md:text-5xl">Cómo encontrarnos</h2>
+    </header>
+
+    <div class="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
+      <div data-revelar class="overflow-hidden rounded-tarjeta bg-arena-100 shadow-suave">
+        <iframe
+          src={urlMapa}
+          title={`Mapa de ubicación de ${hotel.nombre}`}
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          class="block h-[360px] w-full border-0 md:h-[460px]"
+        ></iframe>
+      </div>
+
+      <div data-revelar class="flex flex-col gap-8 rounded-tarjeta bg-superficie p-8 shadow-suave">
+        <ul class="space-y-6">
+          <li class="flex gap-4">
+            <i class="ti ti-map-pin mt-0.5 text-2xl text-dorado-700" aria-hidden="true"></i>
+            <div>
+              <p class="font-semibold text-marino-900">Dirección</p>
+              <p class="text-texto-suave">{hotel.direccion}, {hotel.ciudad}</p>
+            </div>
+          </li>
+          {
+            hotel.telefono && (
+              <li class="flex gap-4">
+                <i class="ti ti-phone mt-0.5 text-2xl text-dorado-700" aria-hidden="true" />
+                <div>
+                  <p class="font-semibold text-marino-900">Teléfono</p>
+                  <a href={`tel:+502${hotel.telefono.replace(/\D/g, "")}`} class="text-texto-suave hover:text-marino-700">
+                    {hotel.telefono}
+                  </a>
+                </div>
+              </li>
+            )
+          }
+          {
+            hotel.correo && (
+              <li class="flex gap-4">
+                <i class="ti ti-mail mt-0.5 text-2xl text-dorado-700" aria-hidden="true" />
+                <div>
+                  <p class="font-semibold text-marino-900">Correo</p>
+                  <a href={`mailto:${hotel.correo}`} class="break-all text-texto-suave hover:text-marino-700">
+                    {hotel.correo}
+                  </a>
+                </div>
+              </li>
+            )
+          }
+          <li class="flex gap-4">
+            <i class="ti ti-clock mt-0.5 text-2xl text-dorado-700" aria-hidden="true"></i>
+            <div>
+              <p class="font-semibold text-marino-900">Horario</p>
+              <p class="text-texto-suave">Entrada a cualquier hora · Salida a las {horaSalida}</p>
+            </div>
+          </li>
+        </ul>
+
+        <a
+          href={urlComoLlegar}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mt-auto inline-flex items-center justify-center gap-2 rounded-boton bg-marino-800 px-6 py-3.5 font-medium text-white
+                 transition duration-300 ease-suave hover:bg-marino-700"
+        >
+          <i class="ti ti-route" aria-hidden="true"></i>
+          Cómo llegar
+        </a>
+      </div>
+    </div>
+  </div>
+</section>

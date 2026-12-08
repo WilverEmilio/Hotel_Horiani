@@ -1,0 +1,79 @@
+---
+import type { GetStaticPaths } from "astro";
+import BaseLayout  from "../../layouts/BaseLayout.astro";
+import EncabezadoPagina  from "../../components/ui/EncabezadoPagina.astro";
+import HabitacioensDestacadas  from "../../components/inicio/HabitacioensDestacadas.astro";
+import  UbicacionHotel  from "../../components/hoteles/UbicacionHotel.astro";
+import  LlamadaReservar  from "../../components/inicio/LlamadaReservar.astro";
+import {api, type Hotel} from '../../lib/api';
+
+export const getStaticPaths = (async()=> {
+    const hoteles = await api.hoteles();
+    return hoteles.map((h) => ({
+        params: {
+            slug: h.slug,
+        },
+        props: {
+            resumen: h
+        }
+    }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+    resumen: Hotel;
+}
+
+const {resumen} = Astro.props;
+const [hotel, tipos] = await Promise.all([
+    api.hotel(resumen.slug),
+    api.tiposHabitacion(resumen.idHotel)
+])
+---
+
+<BaseLayout
+  title={hotel.nombre}
+  description={`${hotel.nombre} en ${hotel.ciudad}: habitaciones, precios, ubicación y contacto.`}
+  navTransparent
+>
+  <EncabezadoPagina antetitulo={hotel.ciudad} titulo={hotel.nombre} foto={hotel.carrusel[0] ?? hotel.galeria[0] ?? null}>
+    <ul class="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm text-white/75">
+      <li class="flex items-center gap-2">
+        <i class="ti ti-map-pin text-lg text-dorado-400" aria-hidden="true"></i>
+        {hotel.direccion}
+      </li>
+      {
+        hotel.telefono && (
+          <li class="flex items-center gap-2">
+            <i class="ti ti-phone text-lg text-dorado-400" aria-hidden="true" />
+            {hotel.telefono}
+          </li>
+        )
+      }
+      <li class="flex items-center gap-2">
+        <i class="ti ti-door-exit text-lg text-dorado-400" aria-hidden="true"></i>
+        Salida a las {hotel.horaCheckout.slice(0, 5)}
+      </li>
+    </ul>
+
+    <div class="mt-10 flex flex-wrap gap-3">
+      <a
+        href="/reservar"
+        class="rounded-boton bg-acento px-7 py-3.5 font-semibold text-marino-950 transition duration-300 ease-suave
+               hover:-translate-y-0.5 hover:bg-acento-hover"
+      >
+        Reservar ahora
+      </a>
+      <a
+        href="#ubicacion"
+        class="rounded-boton border border-white/40 px-7 py-3.5 font-medium text-white backdrop-blur-sm transition duration-300
+               ease-suave hover:border-white hover:bg-white/10"
+      >
+        Ver ubicación
+      </a>
+    </div>
+  </EncabezadoPagina>
+
+  {tipos.length > 0 && <HabitacioensDestacadas tipos={tipos} nombreHotel={hotel.nombre} />}
+  <UbicacionHotel hotel={hotel} />
+  <LlamadaReservar />
+</BaseLayout>
