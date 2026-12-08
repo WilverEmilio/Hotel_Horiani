@@ -1,5 +1,4 @@
-// Reemplaza la primera línea del AccordionGallery.tsx
-import { useRef, useEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useState, useCallback } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react'
 import { gsap } from 'gsap'
 import './AccordionGallery.css'
@@ -30,18 +29,12 @@ export interface AccordionGalleryProps {
   showLabels?: boolean;
   grayscale?: boolean;
   className?: string;
+  arialLabel?: string;
 }
 
-const DEFAULT_ITEMS: AccordionGalleryItem[] = [
-  { image: 'https://picsum.photos/id/1015/900/1200', label: 'Canyon', link: '#' },
-  { image: 'https://picsum.photos/id/1018/900/1200', label: 'Ridgeline', link: '#' },
-  { image: 'https://picsum.photos/id/1039/900/1200', label: 'Falls', link: '#' },
-  { image: 'https://picsum.photos/id/1043/900/1200', label: 'Harbour', link: '#' },
-  { image: 'https://picsum.photos/id/1044/900/1200', label: 'Skyline', link: '#' }
-];
 
 const AccordionGallery = ({
-  items = DEFAULT_ITEMS,
+  items = [],
   defaultIndex = 2,
   accentColor = '#ffffff',
   overlayColor = '#060010',
@@ -59,7 +52,8 @@ const AccordionGallery = ({
   trigger = 'hover',
   showLabels = true,
   grayscale = true,
-  className = ''
+  className = '',
+  arialLabel = 'Galeria de fotos'
 }: AccordionGalleryProps) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRefs = useRef<(HTMLElement | null)[]>([]);
@@ -72,7 +66,7 @@ const AccordionGallery = ({
 
   const vertical = orientation === 'vertical';
   const count = items.length;
-  const [active, setActive] = useState(Math.min(Math.max(defaultIndex, 0), count - 1));
+  const [active, setActive] = useState(Math.min(Math.max(defaultIndex, 0), Math.max(count - 1, 0)));
 
   const prefersReduced =
     typeof window !== 'undefined' && window.matchMedia
@@ -204,6 +198,8 @@ const AccordionGallery = ({
     }
   };
 
+  if (count === 0) return null;
+
   const rootStyle = {
     '--ag-accent': accentColor,
     '--ag-overlay': overlayColor,
@@ -219,7 +215,7 @@ const AccordionGallery = ({
       className={`accordion-gallery${vertical ? ' accordion-gallery--vertical' : ''}${className ? ` ${className}` : ''}`}
       style={rootStyle}
       role="list"
-      aria-label="Image accordion gallery"
+      aria-label= {arialLabel}
     >
       {items.map((item, i) => {
         const isActive = i === active;
@@ -249,7 +245,13 @@ const AccordionGallery = ({
                   mediaRefs.current[i] = el;
                 }}
               >
-                <img src={item.image} alt={item.alt || item.label || ''} draggable={false} />
+                <img
+                  src={item.image}
+                  alt={item.alt || item.label || ''}
+                  draggable={false}
+                  loading="lazy"
+                  decoding="async"
+                />
               </span>
               <span className="ag-panel__overlay" aria-hidden="true" />
             </span>

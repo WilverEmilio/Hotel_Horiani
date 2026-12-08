@@ -1,0 +1,46 @@
+---
+import AccordionGallery from "../ui/AccordionGallery";
+import type { Imagen } from "../../lib/api";
+
+interface Props {
+  nombreHotel: string;
+  fotos: Imagen[];
+}
+
+const { nombreHotel, fotos } = Astro.props;
+
+const items = fotos.map((f) => ({
+  image: f.url,
+  label: f.textoAlternativo ?? undefined,
+  alt: f.textoAlternativo ?? "",
+}));
+---
+
+{
+  items.length > 0 && (
+    <section id="galeria" class="scroll-mt-nav bg-marino-950 py-24 text-white md:py-32">
+      <div class="mx-auto max-w-7xl px-5 md:px-8">
+        <header data-revelar class="mb-14 max-w-2xl space-y-4">
+          <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-400">Galería</p>
+          <h2 class="text-4xl md:text-5xl">Conozca {nombreHotel}</h2>
+          <p class="text-lg text-white/70">Pase el mouse o toque una foto para verla más grande.</p>
+        </header>
+
+        <div data-revelar>
+          <AccordionGallery
+            client:visible
+            items={items}
+            defaultIndex={0}
+            height={520}
+            radius={20}
+            gap={12}
+            grayscale={false}
+            accentColor="var(--color-dorado-400)"
+            overlayColor="var(--color-marino-950)"
+            arialLabel={`Galería de fotos de ${nombreHotel}`}
+          />
+        </div>
+      </div>
+    </section>
+  )
+}

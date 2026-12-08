@@ -3,6 +3,7 @@ import type { GetStaticPaths } from "astro";
 import BaseLayout  from "../../layouts/BaseLayout.astro";
 import EncabezadoPagina  from "../../components/ui/EncabezadoPagina.astro";
 import HabitacioensDestacadas  from "../../components/inicio/HabitacioensDestacadas.astro";
+import GaleriaHotel from "../../components/hoteles/GaleriaHotele.astro";
 import  UbicacionHotel  from "../../components/hoteles/UbicacionHotel.astro";
 import  LlamadaReservar  from "../../components/inicio/LlamadaReservar.astro";
 import {api, type Hotel} from '../../lib/api';
@@ -75,5 +76,6 @@ const [hotel, tipos] = await Promise.all([
 
   {tipos.length > 0 && <HabitacioensDestacadas tipos={tipos} nombreHotel={hotel.nombre} />}
   <UbicacionHotel hotel={hotel} />
+  <GaleriaHotel nombreHotel={hotel.nombre} fotos={hotel.galeria} />
   <LlamadaReservar />
 </BaseLayout>
