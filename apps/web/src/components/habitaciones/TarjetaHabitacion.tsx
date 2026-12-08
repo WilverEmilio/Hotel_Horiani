@@ -1,12 +1,16 @@
+import { useState } from "react";
+import DetalleHabitacion from "./DetalleHabitacion";
 import { formatoQuetzales, type TipoHabitacion } from "../../lib/api";
 
 interface Props {
   tipo: TipoHabitacion;
 }
 
+
 export default function TarjetaHabitacion({ tipo }: Props) {
   const foto = tipo.imagenes[0];
   const personas = tipo.capacidadMaxima === 1 ? "persona" : "personas";
+  const [detalle, setDetalle] = useState(false);
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-tarjeta border border-borde bg-superficie transition duration-500 ease-suave hover:shadow-elevada">
@@ -51,14 +55,24 @@ export default function TarjetaHabitacion({ tipo }: Props) {
             </li>
           ))}
         </ul>
-
-        <a
-          href="/reservar"
-          className="rounded-boton bg-primario py-3 text-center font-medium text-white transition duration-300 ease-suave hover:bg-primario-hover"
-        >
-          Reservar
-        </a>
+                <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setDetalle(true)}
+            className="rounded-boton border border-marino-200 py-3 font-medium text-marino-800 transition duration-300 ease-suave
+                       hover:border-marino-700 hover:bg-marino-50"
+          >
+            Ver detalle
+          </button>
+          <a
+            href="/reservar"
+            className="rounded-boton bg-primario py-3 text-center font-medium text-white transition duration-300 ease-suave hover:bg-primario-hover"
+          >
+            Reservar
+          </a>
+        </div>
       </div>
+      <DetalleHabitacion tipo={tipo} abierto={detalle} alCerrar={() => setDetalle(false)} />
     </article>
   );
 }

@@ -23,7 +23,7 @@ const descripcion = `${titulo}: ${subtitulo}`;
 <BaseLayout title="Hotel Horiani" description={descripcion} navTransparent>
   <Portada titulo={titulo} subtitulo={subtitulo} fotos={principal.carrusel} cantidadHoteles={hoteles.length} />
   <NuestrosHoteles hoteles={hoteles}/>
-  <HabitacioensDestacadas tipos={tipos} nombreHotel={principal.nombre} />
+  <HabitacioensDestacadas tipos={tipos} nombreHotel={principal.nombre} slugHotel={principal.slug}/>
   <ServiciosHotel />
   <Nosotros cantidadHoteles={hoteles.length} />
   <LlamadaReservar />

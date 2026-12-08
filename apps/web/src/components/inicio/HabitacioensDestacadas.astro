@@ -4,9 +4,10 @@ import {formatoQuetzales, type TipoHabitacion} from '../../lib/api';
 interface Props {
     tipos: TipoHabitacion[];
     nombreHotel: string;
+    slugHotel: string;
 }
 
-const {tipos, nombreHotel} = Astro.props;
+const {tipos, nombreHotel, slugHotel} = Astro.props;
 ---
 
 <section class="bg-superficie py-24 md:py-32">
@@ -20,7 +21,7 @@ const {tipos, nombreHotel} = Astro.props;
         </p>
       </div>
       <a
-        href="/habitaciones"
+        href={`/habitaciones?hotel=${slugHotel}`}
         class="group/enlace inline-flex items-center gap-2 self-start font-medium text-marino-700 md:self-auto"
       >
         Ver todas las habitaciones
