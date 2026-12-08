@@ -1,153 +1,40 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro"
-import HabitacionesCard from "../components/habitaciones/HBCarts"
+import BaseLayout from "../layouts/BaseLayout.astro";
+import EncabezadoPagina from "../components/ui/EncabezadoPagina.astro";
+import HabitacionesPorHotel from "../components/habitaciones/HabitacionesPorHotel";
+import LlamadaReservar from "../components/inicio/LlamadaReservar.astro";
+import { api } from "../lib/api";
+
+const hoteles = await api.hoteles();
+
+const grupos = await Promise.all(
+  hoteles.map(async (h) => ({
+    hotel: { idHotel: h.idHotel, nombre: h.nombre, slug: h.slug, ciudad: h.ciudad },
+    tipos: await api.tiposHabitacion(h.idHotel),
+  })),
+);
+
+const principal = await api.hotel(hoteles[0].slug);
+const foto = principal.carrusel[1] ?? principal.carrusel[0] ?? null;
 ---
 
-<BaseLayout title="Habitaciones" description = "Habitaciones del Hotel Horiani: individuales, dobles y familiares." navTransparent>
-  <section class="page-hero">
-    <div class="page-hero__overlay" />
-    <div class="page-hero__content">
-      <span class="page-hero__eyebrow">Hotel Horiani</span>
-      <h1 class="page-hero__title">Habitaciones</h1>
-      <p class="page-hero__subtitle">
-        Descansa en espacios diseñados para tu comodidad
-      </p>
+<BaseLayout
+  title="Habitaciones"
+  description="Habitaciones de Hotel Horiani en cada uno de sus hoteles: capacidad, precio por noche y servicios."
+  navTransparent
+>
+  <EncabezadoPagina
+    antetitulo="Habitaciones"
+    titulo="Un espacio para cada viaje"
+    descripcion="Elija el hotel y vea sus habitaciones, con capacidad, precio por noche y servicios."
+    foto={foto}
+  />
+
+  <section class="bg-superficie py-20 md:py-28">
+    <div class="mx-auto max-w-7xl px-5 md:px-8">
+      <HabitacionesPorHotel client:load grupos={grupos} />
     </div>
-  </section>
-  <section class="hb-section">
-    <div class="hb-section__header">
-      <span class="hb-section__eyebrow">Elige tu espacio</span>
-      <h2 class="hb-section__titulo">Nuestras Habitaciones</h2>
-      <div class="hb-section__divider"></div>
-      <p class="hb-section__desc">
-        Contamos con diferentes tipos de habitaciones para adaptarnos
-        a tus necesidades. Todas incluyen baño privado, WiFi gratuito
-        y servicio de limpieza diario.
-      </p>
-    </div>
-    <HabitacionesCard client:only="react" />
   </section>
 
+  <LlamadaReservar />
 </BaseLayout>
-
-<style>
-  /* ── Hero ── */
-  .page-hero {
-    position: relative;
-    padding-top: 72px;
-    height: 460px;
-    background-image: url("/images/hero/ParqueoHotel.jpg");
-    background-size: cover;
-    background-position: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .page-hero__overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      135deg,
-      rgba(27, 58, 107, 0.72) 0%,
-      rgba(18, 40, 80, 0.62) 100%
-    );
-  }
-
-  .page-hero__content {
-    position: relative;
-    z-index: 1;
-    padding: 0 1.5rem;
-  }
-
-  .page-hero__eyebrow {
-    display: inline-block;
-    color: #C9A84C;
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    margin-bottom: 1rem;
-  }
-
-  .page-hero__title {
-    color: #ffffff;
-    font-size: clamp(2.5rem, 5vw, 4rem);
-    font-weight: 700;
-    font-family: Georgia, serif;
-    line-height: 1.2;
-    margin-bottom: 1rem;
-  }
-
-  .page-hero__subtitle {
-    color: rgba(255, 255, 255, 0.80);
-    font-size: 1.1rem;
-    line-height: 1.6;
-  }
-
-  /* ── Sección cards ── */
-  .hb-section {
-    background: #f8f7f4;
-    padding: 5rem 1.5rem;
-  }
-
-  .hb-section__header {
-    text-align: center;
-    max-width: 600px;
-    margin: 0 auto 3.5rem;
-  }
-
-  .hb-section__eyebrow {
-    display: inline-block;
-    color: #C9A84C;
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    margin-bottom: 0.75rem;
-  }
-
-  .hb-section__titulo {
-    color: #1B3A6B;
-    font-size: clamp(1.75rem, 3vw, 2.5rem);
-    font-weight: 700;
-    font-family: Georgia, serif;
-    margin-bottom: 1rem;
-    line-height: 1.2;
-  }
-
-  .hb-section__divider {
-    width: 50px;
-    height: 3px;
-    background: #C9A84C;
-    border-radius: 2px;
-    margin: 0 auto 1.5rem;
-  }
-
-  .hb-section__desc {
-    color: #555555;
-    font-size: 1rem;
-    line-height: 1.8;
-    margin: 0;
-  }
-
-  /* ── Responsive ── */
-  @media (max-width: 768px) {
-    .page-hero {
-      height: 360px;
-    }
-
-    .page-hero__title {
-      font-size: clamp(2rem, 8vw, 2.5rem);
-    }
-
-    .page-hero__subtitle {
-      font-size: 0.95rem;
-    }
-
-    .hb-section {
-      padding: 4rem 1.25rem;
-    }
-  }
-</style>
