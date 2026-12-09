@@ -501,6 +501,14 @@ BEGIN
         {"icono": "ti-users", "titulo": "Respeto", "descripcion": "Tratamos a todos con dignidad y consideración, fomentando un ambiente inclusivo y acogedor para nuestros huéspedes."},
         {"icono": "ti-shield-check", "titulo": "Responsabilidad", "descripcion": "Cumplir con las obligaciones que acordamos con nuestros clientes, actuamos de manera correcta y comprometidos con el servicio."}
     ]$j$::jsonb, 0, TRUE);
+        PERFORM sp_contenido_guardar(v_admin, NULL, 'nosotros', 'historia', 'parrafos', 'lista', $j$[
+        "En el Hotel Horiani, nos enorgullece ofrecer a nuestros huéspedes una experiencia única y memorable. Desde nuestra fundación, hemos trabajado arduamente para crear un ambiente acogedor y elegante, donde cada detalle está cuidadosamente diseñado para brindar comodidad y satisfacción.",
+        "Nuestro equipo de profesionales altamente capacitados se dedica a proporcionar un servicio excepcional, asegurando que cada estancia sea placentera y sin preocupaciones. Nos esforzamos por superar las expectativas de nuestros huéspedes, ofreciendo instalaciones modernas, servicios de calidad y una atención personalizada."
+    ]$j$::jsonb, 0, TRUE);
+    PERFORM sp_contenido_guardar(v_admin, NULL, 'nosotros', 'mision', 'texto', 'texto_largo',
+        to_jsonb('Brindarles a nuestros clientes un servicio de alta calidad y comodidad en todo momento, que disfruten de nuestro hogar y nuestra ciudad, Quetzaltenango, como si fueran suyas.'::text), 0, TRUE);
+    PERFORM sp_contenido_guardar(v_admin, NULL, 'nosotros', 'vision', 'texto', 'texto_largo',
+        to_jsonb('Brindar un hogar a los viajeros es nuestro objetivo. Queremos expandirnos a otras áreas de la ciudad y que Hotel Horiani tenga un reconocimiento a nivel nacional, obteniendo mayor cantidad de estrellas por el buen servicio ofrecido.'::text), 0, TRUE);
     PERFORM sp_hoteles_agregar_imagen(v_admin, v_hotel, '/images/Gallery/pasillo1.jpeg', 'Pasillo del hotel', 'carrusel');
     PERFORM sp_hoteles_agregar_imagen(v_admin, v_hotel, '/images/Gallery/pasillo2.jpeg', 'Habitaciones', 'carrusel');
     PERFORM sp_hoteles_agregar_imagen(v_admin, v_hotel, '/images/Gallery/pasillo4.jpeg', 'Áreas comunes', 'galeria');
