@@ -1,0 +1,45 @@
+---
+import CountUp from "./CountUp";
+
+const CIFRAS = [
+  { valor: 15, sufijo: "+", etiqueta: "Años de experiencia" },
+  { valor: 48, sufijo: "+", etiqueta: "Habitaciones" },
+  { valor: 5000, sufijo: "+", etiqueta: "Huéspedes atendidos" },
+  { valor: 98, sufijo: "%", etiqueta: "Satisfacción" },
+];
+
+const conSeparador = (n: number) => new Intl.NumberFormat("en-US").format(n);
+---
+
+<section class="bg-superficie py-24 md:py-32">
+  <div class="mx-auto max-w-7xl px-5 md:px-8">
+    <header data-revelar class="mx-auto mb-16 max-w-2xl space-y-4 text-center">
+      <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Hotel Horiani en números</p>
+      <h2 class="text-4xl text-marino-900 md:text-5xl">Nuestra trayectoria</h2>
+      <p class="text-lg text-texto-suave">
+        A lo largo de los años hemos trabajado para brindar un servicio excepcional. Estos números reflejan nuestro
+        compromiso con la excelencia y la satisfacción de nuestros huéspedes.
+      </p>
+    </header>
+
+    <dl data-revelar-hijos class="grid grid-cols-2 gap-y-12 lg:grid-cols-4 lg:divide-x lg:divide-dorado-300/60">
+      {
+        CIFRAS.map((c, i) => (
+          <div class="flex flex-col items-center gap-3 px-4 text-center">
+            <dd class="order-1 font-display text-5xl leading-none text-marino-900 md:text-7xl">
+              <span class="sr-only">
+                {conSeparador(c.valor)}
+                {c.sufijo}
+              </span>
+              <span aria-hidden="true">
+                <CountUp client:visible to={c.valor} duration={2} delay={i * 0.15} separator="," />
+                <span class="text-dorado-500">{c.sufijo}</span>
+              </span>
+            </dd>
+            <dt class="order-2 text-sm font-medium uppercase tracking-[0.15em] text-texto-suave">{c.etiqueta}</dt>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</section>

@@ -3,10 +3,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import ScrollExpand from "../components/ui/ScrollExpand";
 import GradualBlur from "../components/ui/GradualBlur";
 import HistoriaNosotros from "../components/sobre/HistoriaNosotros.astro";
-import MisionYVision  from "../components/sobre/mision_y_vision.astro";
-import Valores from "../components/sobre/valores.astro";
+import MisionYVision  from "../components/sobre/MisionVision.astro";
+import Valores  from "../components/sobre/Valores.astro";
 import type { Valor } from "../components/sobre/ValoresBento";
-import StatsComponent from "../components/sobre/stats.astro";
+import Trayectoria from "../components/sobre/Trayectoria.astro";
+import LlamadaReservar from "../components/inicio/LlamadaReservar.astro";
 import { api, agruparContenido} from "../lib/api";
 
 const hoteles = await api.hoteles();
@@ -47,5 +48,6 @@ const fotosValores = [...principal.galeria, ...principal.carrusel].map((f) => f.
   <HistoriaNosotros parrafos={parrafos} />
   <MisionYVision mision={mision} vision={vision} />
   <Valores valores={valores} fotos={fotosValores} />
-  <StatsComponent />
+  <Trayectoria />
+  <LlamadaReservar />
 </BaseLayout>
