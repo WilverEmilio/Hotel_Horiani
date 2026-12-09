@@ -1,0 +1,65 @@
+---
+/**
+ * Misión y visión en 2 tarjetas con brillo dorado que sigue al mouse (SpotlightCard).
+ * Los textos vienen de la base de datos (contenido "nosotros" → "mision" / "vision" → "texto").
+ */
+import SpotlightCard from "../ui/SpotlightCart";
+
+interface Props {
+  mision?: string;
+  vision?: string;
+}
+
+const { mision, vision } = Astro.props;
+
+const tarjetas = [
+  { numero: "01", titulo: "Misión", icono: "ti-target-arrow", texto: mision },
+  { numero: "02", titulo: "Visión", icono: "ti-eye", texto: vision },
+].filter((t) => t.texto);
+
+const estiloTarjeta = {
+  "--spotlight-card-surface": "var(--color-marino-900)",
+  "--spotlight-card-border": "color-mix(in srgb, white 10%, transparent)",
+};
+---
+
+{tarjetas.length > 0 && (
+  <section class="bg-marino-950 py-24 text-white md:py-32">
+    <div class="mx-auto max-w-7xl px-5 md:px-8">
+      <header
+        data-revelar
+        class="mx-auto mb-16 max-w-2xl space-y-4 text-center"
+      >
+        <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-400">
+          Nuestro compromiso
+        </p>
+        <h2 class="text-4xl md:text-5xl">Misión y visión</h2>
+      </header>
+
+      <div data-revelar-hijos class="grid gap-6 md:grid-cols-2">
+        {tarjetas.map((t) => (
+          <SpotlightCard
+            client:visible
+            spotlightColor="var(--color-dorado-400)"
+            intensity={0.3}
+            spotlightSize={320}
+            borderGlow={0.8}
+            className="flex h-full flex-col gap-6 !rounded-tarjeta !p-10 md:!p-12"
+            style={estiloTarjeta as any}
+          >
+            <div class="flex items-center justify-between">
+              <span class="grid size-14 place-items-center rounded-full bg-dorado-400/15 text-3xl text-dorado-400">
+                <i class={`ti ${t.icono}`} aria-hidden="true" />
+              </span>
+              <span class="font-display text-5xl text-white/10">
+                {t.numero}
+              </span>
+            </div>
+            <h3 class="text-3xl md:text-4xl">{t.titulo}</h3>
+            <p class="text-lg leading-relaxed text-white/75">{t.texto}</p>
+          </SpotlightCard>
+        ))}
+      </div>
+    </div>
+  </section>
+)}

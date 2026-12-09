@@ -2,14 +2,19 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ScrollExpand from "../components/ui/ScrollExpand";
 import GradualBlur from "../components/ui/GradualBlur";
-import MisionYVisionAstroComponent from "../components/sobre/mision_y_vision.astro";
+import HistoriaNosotros from "../components/sobre/HistoriaNosotros.astro";
+import MisionYVision  from "../components/sobre/mision_y_vision.astro";
 import ValoresAstroComponent from "../components/sobre/valores.astro";
 import StatsComponent from "../components/sobre/stats.astro";
-import { api } from "../lib/api";
+import { api, agruparContenido} from "../lib/api";
 
 const hoteles = await api.hoteles();
 const principal = await api.hotel(hoteles[0].slug);
 const foto = principal.carrusel[0] ?? principal.galeria[0] ?? null;
+const contenido = agruparContenido(await api.contenido(principal.slug, 'nosotros'));
+const parrafos = (contenido.historia?.parrafos ?? []) as string [];
+const mision = contenido.mision?.texto as string | undefined;
+const vision = contenido.vision?.texto as string | undefined;
 ---
 
 <BaseLayout
@@ -36,8 +41,8 @@ const foto = principal.carrusel[0] ?? principal.galeria[0] ?? null;
     </ScrollExpand>
     <GradualBlur position="bottom" height="7rem" strength={2} layers={5} zIndex={10} />
   </section>
-
-  <MisionYVisionAstroComponent />
+  <HistoriaNosotros parrafos={parrafos} />
+  <MisionYVision mision={mision} vision={vision} />
   <ValoresAstroComponent />
   <StatsComponent />
 </BaseLayout>

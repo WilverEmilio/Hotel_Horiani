@@ -1,0 +1,36 @@
+---
+import ScrollReveal from "../ui/ScrollReveal";
+interface Props {
+    parrafos: string[];
+}
+
+const {parrafos} = Astro.props
+---
+
+{
+  parrafos.length > 0 && (
+    <section class="bg-fondo py-24 md:py-36">
+      <div class="mx-auto max-w-4xl px-5 md:px-8">
+        <header data-revelar class="mb-10 space-y-4">
+          <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Quiénes somos</p>
+          <h2 class="text-4xl text-marino-900 md:text-5xl">Nuestra historia</h2>
+        </header>
+
+        {parrafos.map((p) => (
+          <ScrollReveal
+            client:visible
+            tag="p"
+            enableBlur={false}
+            baseOpacity={0.15}
+            baseRotation={0}
+            highlightColor="var(--color-dorado-500)"
+            containerClassName="mb-8 md:mb-10"
+            textClassName="font-display text-2xl leading-snug text-marino-900 md:text-[2.1rem] md:leading-snug"
+            wordAnimationEnd="center center"
+            texto={p}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
