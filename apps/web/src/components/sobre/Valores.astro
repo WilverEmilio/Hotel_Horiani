@@ -1,0 +1,24 @@
+---
+import ValoresBento, { type Valor } from "./ValoresBento";
+
+interface Props {
+  valores: Valor[];
+  fotos: string[];
+}
+
+const { valores, fotos } = Astro.props;
+---
+
+{
+  valores.length > 0 && (
+    <section class="bg-fondo py-24 md:py-32">
+      <div class="mx-auto max-w-7xl px-5 md:px-8">
+        <header data-revelar class="mb-14 max-w-2xl space-y-4">
+          <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Lo que nos guía</p>
+          <h2 class="text-4xl text-marino-900 md:text-5xl">Nuestros valores</h2>
+        </header>
+        <ValoresBento client:visible valores={valores} fotos={fotos} />
+      </div>
+    </section>
+  )
+}

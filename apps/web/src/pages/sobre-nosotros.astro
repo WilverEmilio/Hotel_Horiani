@@ -4,7 +4,8 @@ import ScrollExpand from "../components/ui/ScrollExpand";
 import GradualBlur from "../components/ui/GradualBlur";
 import HistoriaNosotros from "../components/sobre/HistoriaNosotros.astro";
 import MisionYVision  from "../components/sobre/mision_y_vision.astro";
-import ValoresAstroComponent from "../components/sobre/valores.astro";
+import Valores from "../components/sobre/valores.astro";
+import type { Valor } from "../components/sobre/ValoresBento";
 import StatsComponent from "../components/sobre/stats.astro";
 import { api, agruparContenido} from "../lib/api";
 
@@ -15,6 +16,8 @@ const contenido = agruparContenido(await api.contenido(principal.slug, 'nosotros
 const parrafos = (contenido.historia?.parrafos ?? []) as string [];
 const mision = contenido.mision?.texto as string | undefined;
 const vision = contenido.vision?.texto as string | undefined;
+const valores = (contenido.valores?.lista ?? []) as Valor[];
+const fotosValores = [...principal.galeria, ...principal.carrusel].map((f) => f.url).slice(0, 2);
 ---
 
 <BaseLayout
@@ -43,6 +46,6 @@ const vision = contenido.vision?.texto as string | undefined;
   </section>
   <HistoriaNosotros parrafos={parrafos} />
   <MisionYVision mision={mision} vision={vision} />
-  <ValoresAstroComponent />
+  <Valores valores={valores} fotos={fotosValores} />
   <StatsComponent />
 </BaseLayout>
