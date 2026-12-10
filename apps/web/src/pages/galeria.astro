@@ -1,0 +1,66 @@
+---
+import BaseLayout  from "../layouts/BaseLayout.astro";
+import EncabezadoPagina from "../components/ui/EncabezadoPagina.astro";
+import BentoGrid from "../components/ui/BentoGrid.astro";
+import BentoCart from "../components/ui/BentoCart.astro";
+import LlamadaReservar  from "../components/inicio/LlamadaReservar.astro";
+import {api} from '../lib/api';
+
+const hoteles = await api.hoteles();
+const detalles = await Promise.all(hoteles.map((h) => api.hotel(h.slug)));
+
+const vistas = new Set<string>();
+const fotos = detalles.flatMap((h) =>
+  [...h.galeria, ...h.carrusel]
+    .filter((f) => !vistas.has(f.url) && vistas.add(f.url))
+    .map((f) => ({ ...f, hotel: h })),
+);
+
+const TAMANOS = ["lg:col-span-2", "lg:col-span-1", "lg:col-span-1", "lg:col-span-2"];
+---
+
+<BaseLayout
+  title="Galería"
+  description="Fotos de los hoteles de Hotel Horiani: habitaciones, pasillos y áreas comunes."
+  navTransparent
+>
+  <EncabezadoPagina
+    antetitulo="Galería"
+    titulo="Conozca nuestros espacios"
+    descripcion="Recorra en fotos nuestros hoteles antes de su visita."
+    foto={fotos[0] ?? null}
+  />
+
+  <section class="bg-fondo py-20 md:py-28">
+    <div class="mx-auto max-w-7xl px-5 md:px-8">
+      {
+        fotos.length === 0 ? (
+          <p class="py-16 text-center text-texto-suave">Pronto publicaremos fotos de nuestros hoteles.</p>
+        ) : (
+          <BentoGrid class="auto-rows-[20rem] md:auto-rows-[22rem]">
+            {fotos.map((f, i) => (
+              <BentoCart
+                nombre={f.textoAlternativo ?? f.hotel.nombre}
+                descripcion={`${f.hotel.nombre} · ${f.hotel.ciudad}`}
+                icono="ti-photo"
+                href={`/hoteles/${f.hotel.slug}`}
+                cta="Ver el hotel"
+                class={TAMANOS[i % TAMANOS.length]}
+              >
+                <img
+                  slot="fondo"
+                  src={f.url}
+                  alt={f.textoAlternativo ?? `Foto de ${f.hotel.nombre}`}
+                  loading={i < 3 ? "eager" : "lazy"}
+                  class="size-full object-cover"
+                />
+              </BentoCart>
+            ))}
+          </BentoGrid>
+        )
+      }
+    </div>
+  </section>
+
+  <LlamadaReservar />
+</BaseLayout>

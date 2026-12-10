@@ -1,0 +1,59 @@
+---
+/**
+ * BentoCard: tarjeta de BentoGrid con fondo (foto), ícono, título, descripción y un enlace
+ * que aparece al pasar el mouse (en el teléfono se ve siempre).
+ *
+ * Basado en "Bento Card" de Magic UI (https://magicui.design/docs/components/bento-grid), licencia MIT.
+ */
+interface Props {
+  nombre: string;
+  descripcion?: string;
+  icono: string;
+  href: string;
+  cta: string;
+  class?: string;
+}
+
+const { nombre, descripcion, icono, href, cta, class: clase } = Astro.props;
+---
+
+<div
+  class:list={[
+    "group relative col-span-3 flex flex-col justify-end overflow-hidden rounded-tarjeta bg-marino-900 shadow-suave",
+    clase,
+  ]}
+>
+  <div class="absolute inset-0 transition-transform duration-700 ease-suave group-hover:scale-105">
+    <slot name="fondo" />
+  </div>
+  <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-marino-950/90 via-marino-950/30 to-transparent"></div>
+
+  <div class="relative p-6">
+    <div class="pointer-events-none z-10 flex transform-gpu flex-col gap-1 transition-all duration-300 lg:group-hover:-translate-y-10">
+      <i
+        class:list={["ti", icono, "mb-2 origin-left text-4xl text-dorado-400 transition-all duration-300 ease-suave group-hover:scale-75"]}
+        aria-hidden="true"
+      ></i>
+      <h3 class="text-2xl text-white">{nombre}</h3>
+      {descripcion && <p class="max-w-lg text-white/70">{descripcion}</p>}
+    </div>
+
+    <div class="mt-3 flex lg:hidden">
+      <a href={href} class="inline-flex items-center gap-2 text-sm font-medium text-dorado-300">
+        {cta}
+        <i class="ti ti-arrow-right" aria-hidden="true"></i>
+      </a>
+    </div>
+  </div>
+
+  <div
+    class="pointer-events-none absolute bottom-0 hidden w-full translate-y-10 transform-gpu flex-row items-center p-6 opacity-0
+           transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0
+           group-focus-within:opacity-100 lg:flex"
+  >
+    <a href={href} class="pointer-events-auto inline-flex items-center gap-2 text-sm font-medium text-dorado-300 hover:text-dorado-200">
+      {cta}
+      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+    </a>
+  </div>
+</div>
