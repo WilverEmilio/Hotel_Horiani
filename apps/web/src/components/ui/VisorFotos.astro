@@ -1,0 +1,156 @@
+---
+export interface FotoVisor {
+  url: string;
+  alt: string;
+  titulo: string;
+  detalle?: string;
+}
+
+interface Props {
+  fotos: FotoVisor[];
+}
+
+const { fotos } = Astro.props;
+---
+
+<dialog
+  id="visor-fotos"
+  data-fotos={JSON.stringify(fotos)}
+  aria-label="Foto en grande"
+  class="visor m-0 size-full max-h-none max-w-none bg-transparent p-0 text-white backdrop:bg-marino-950"
+>
+  <div class="flex size-full flex-col">
+    <div class="flex items-center justify-between px-5 py-4 md:px-8">
+      <p class="text-sm text-white/70" aria-live="polite"><span data-visor-contador></span></p>
+      <button
+        type="button"
+        data-visor-cerrar
+        aria-label="Cerrar"
+        class="grid size-11 place-items-center rounded-full bg-white/10 text-2xl transition hover:bg-white/20"
+      >
+        <i class="ti ti-x" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div data-visor-area class="relative flex min-h-0 flex-1 items-center justify-center px-4 md:px-24">
+      <img data-visor-img src="" alt="" class="visor-img max-h-full max-w-full rounded-lg object-contain shadow-elevada" />
+
+      <button
+        type="button"
+        data-visor-anterior
+        aria-label="Foto anterior"
+        class="absolute top-1/2 left-3 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl transition
+               hover:bg-white/20 md:left-8"
+      >
+        <i class="ti ti-chevron-left" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        data-visor-siguiente
+        aria-label="Foto siguiente"
+        class="absolute top-1/2 right-3 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-2xl transition
+               hover:bg-white/20 md:right-8"
+      >
+        <i class="ti ti-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="px-5 py-5 text-center md:px-8">
+      <p data-visor-titulo class="font-display text-2xl"></p>
+      <p data-visor-detalle class="mt-1 text-sm text-white/60"></p>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  :global(html:has(#visor-fotos[open])) {
+    overflow: hidden;
+  }
+
+  .visor[open] {
+    animation: visor-entrada 0.25s var(--ease-suave);
+  }
+  .visor-img {
+    transition: opacity 0.2s ease;
+  }
+  .visor-img[data-cargando] {
+    opacity: 0;
+  }
+
+  @keyframes visor-entrada {
+    from { opacity: 0; transform: scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .visor[open] { animation: none; }
+    .visor-img { transition: none; }
+  }
+</style>
+
+<script>
+  interface FotoVisor {
+    url: string;
+    alt: string;
+    titulo: string;
+    detalle?: string;
+  }
+
+  const visor = document.querySelector<HTMLDialogElement>("#visor-fotos");
+
+  if (visor) {
+    const fotos: FotoVisor[] = JSON.parse(visor.dataset.fotos ?? "[]");
+    const img = visor.querySelector<HTMLImageElement>("[data-visor-img]")!;
+    const titulo = visor.querySelector<HTMLElement>("[data-visor-titulo]")!;
+    const detalle = visor.querySelector<HTMLElement>("[data-visor-detalle]")!;
+    const contador = visor.querySelector<HTMLElement>("[data-visor-contador]")!;
+    const anterior = visor.querySelector<HTMLButtonElement>("[data-visor-anterior]")!;
+    const siguiente = visor.querySelector<HTMLButtonElement>("[data-visor-siguiente]")!;
+    let actual = 0;
+
+    const mostrar = (i: number) => {
+      actual = (i + fotos.length) % fotos.length;
+      const f = fotos[actual];
+      img.setAttribute("data-cargando", "");
+      img.onload = () => img.removeAttribute("data-cargando");
+      img.src = f.url;
+      img.alt = f.alt;
+      titulo.textContent = f.titulo;
+      detalle.textContent = f.detalle ?? "";
+      contador.textContent = `${actual + 1} / ${fotos.length}`;
+      if (fotos.length > 1) new Image().src = fotos[(actual + 1) % fotos.length].url;
+    };
+
+    anterior.hidden = siguiente.hidden = fotos.length < 2;
+
+    document.querySelectorAll<HTMLElement>("[data-abrir-foto]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        mostrar(Number(boton.dataset.abrirFoto));
+        visor.showModal();
+      });
+    });
+
+    anterior.addEventListener("click", () => mostrar(actual - 1));
+    siguiente.addEventListener("click", () => mostrar(actual + 1));
+    visor.querySelector("[data-visor-cerrar]")!.addEventListener("click", () => visor.close());
+
+    visor.addEventListener("click", (e) => {
+      const t = e.target as HTMLElement;
+      if (t === visor || t.matches("[data-visor-area]")) visor.close();
+    });
+
+    visor.addEventListener("keydown", (e) => {
+      if (fotos.length < 2) return;
+      if (e.key === "ArrowLeft") mostrar(actual - 1);
+      else if (e.key === "ArrowRight") mostrar(actual + 1);
+    });
+
+    let inicioX: number | null = null;
+    visor.addEventListener("touchstart", (e) => (inicioX = e.touches[0].clientX), { passive: true });
+    visor.addEventListener("touchend", (e) => {
+      if (inicioX === null || fotos.length < 2) return;
+      const dx = e.changedTouches[0].clientX - inicioX;
+      if (Math.abs(dx) > 50) mostrar(actual + (dx < 0 ? 1 : -1));
+      inicioX = null;
+    });
+  }
+</script>

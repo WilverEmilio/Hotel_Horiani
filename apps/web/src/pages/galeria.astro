@@ -4,6 +4,7 @@ import EncabezadoPagina from "../components/ui/EncabezadoPagina.astro";
 import BentoGrid from "../components/ui/BentoGrid.astro";
 import BentoCart from "../components/ui/BentoCart.astro";
 import LlamadaReservar  from "../components/inicio/LlamadaReservar.astro";
+import VisorFotos from '../components/ui/VisorFotos.astro';
 import {api} from '../lib/api';
 
 const hoteles = await api.hoteles();
@@ -17,6 +18,13 @@ const fotos = detalles.flatMap((h) =>
 );
 
 const TAMANOS = ["lg:col-span-2", "lg:col-span-1", "lg:col-span-1", "lg:col-span-2"];
+
+const fotosVisor = fotos.map((f) => ({
+  url: f.url,
+  alt: f.textoAlternativo ?? `Foto de ${f.hotel.nombre}`,
+  titulo: f.textoAlternativo ?? f.hotel.nombre,
+  detalle: `${f.hotel.nombre} · ${f.hotel.ciudad}`,
+}));
 ---
 
 <BaseLayout
@@ -47,13 +55,20 @@ const TAMANOS = ["lg:col-span-2", "lg:col-span-1", "lg:col-span-1", "lg:col-span
                 cta="Ver el hotel"
                 class={TAMANOS[i % TAMANOS.length]}
               >
-                <img
+                <button
                   slot="fondo"
-                  src={f.url}
-                  alt={f.textoAlternativo ?? `Foto de ${f.hotel.nombre}`}
-                  loading={i < 3 ? "eager" : "lazy"}
-                  class="size-full object-cover"
-                />
+                  type="button"
+                  data-abrir-foto={i}
+                  aria-label={`Ver en grande: ${fotosVisor[i].titulo}`}
+                  class="block size-full cursor-zoom-in"
+                >
+                  <img
+                    src={f.url}
+                    alt=""
+                    loading={i < 3 ? "eager" : "lazy"}
+                    class="size-full object-cover"
+                  />
+                </button>
               </BentoCart>
             ))}
           </BentoGrid>
@@ -61,6 +76,6 @@ const TAMANOS = ["lg:col-span-2", "lg:col-span-1", "lg:col-span-1", "lg:col-span
       }
     </div>
   </section>
-
+  <VisorFotos fotos={fotosVisor} />
   <LlamadaReservar />
 </BaseLayout>

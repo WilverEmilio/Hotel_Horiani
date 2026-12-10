@@ -28,7 +28,7 @@ const { nombre, descripcion, icono, href, cta, class: clase } = Astro.props;
   </div>
   <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-marino-950/90 via-marino-950/30 to-transparent"></div>
 
-  <div class="relative p-6">
+  <div class="pointer-events-none relative p-6">
     <div class="pointer-events-none z-10 flex transform-gpu flex-col gap-1 transition-all duration-300 lg:group-hover:-translate-y-10">
       <i
         class:list={["ti", icono, "mb-2 origin-left text-4xl text-dorado-400 transition-all duration-300 ease-suave group-hover:scale-75"]}
@@ -39,7 +39,7 @@ const { nombre, descripcion, icono, href, cta, class: clase } = Astro.props;
     </div>
 
     <div class="mt-3 flex lg:hidden">
-      <a href={href} class="inline-flex items-center gap-2 text-sm font-medium text-dorado-300">
+      <a href={href} class="pointer-events-auto inline-flex items-center gap-2 text-sm font-medium text-dorado-300">
         {cta}
         <i class="ti ti-arrow-right" aria-hidden="true"></i>
       </a>
