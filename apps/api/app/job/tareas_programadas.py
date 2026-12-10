@@ -7,6 +7,9 @@ from apscheduler.triggers.interval import IntervalTrigger
 from ..modulos.autenticacion.repositorios.autenticacion_repositorio import (
     depurar_vencidos,
 )
+from ..modulos.contacto.repositorios.contacto_repositorio import (
+    depurar as depurar_mensajes,
+)
 from ..modulos.mantenimiento.repositorios.matenimiento_repositorio import (
     sincronizar_estados,
 )
@@ -42,6 +45,13 @@ async def depurar_sesiones() -> None:
     except Exception:
         log.exception("Falló sp_seguridad_depurar_vencidos")
 
+async def depurar_contacto() -> None:
+    try:
+        n = await depurar_mensajes()
+        if n:
+            log.info("Mensajes de contacto de más de 6 meses borrados: %s", n)
+    except Exception:
+        log.exception("Falló sp_contacto_depurar")
 
 def iniciar_tareas() -> None:
     global _programador
@@ -52,6 +62,8 @@ def iniciar_tareas() -> None:
                          id="sincronizar_mantenimiento", max_instances=1, coalesce=True, misfire_grace_time=3600)
     _programador.add_job(depurar_sesiones, CronTrigger(hour=3, minute=0, timezone=ZONA),
                          id="depurar_sesiones", max_instances=1, coalesce=True, misfire_grace_time=3600)
+    _programador.add_job(depurar_contacto, CronTrigger(hour=3, minute=15, timezone=ZONA),
+                         id="depurar_contacto", max_instances=1, coalesce=True, misfire_grace_time=3600)
     _programador.start()
     log.info("Tareas programadas iniciadas")
 

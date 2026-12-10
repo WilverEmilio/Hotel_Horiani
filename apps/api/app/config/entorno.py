@@ -47,6 +47,7 @@ class Configuracion(BaseSettings):
     cookie_samesite: Literal['lax', 'strict', 'none'] = 'lax'
     
     url_web: str = 'http://localhost:4321'
+    turnstile_secreto: SecretStr = SecretStr('') 
     enlace_contrasena_horas: int = 24
     tareas_activas: bool = True
     
@@ -70,6 +71,8 @@ class Configuracion(BaseSettings):
             raise ValueError('Fuera de desarrollo PASARELA_SECRETO_WEBHOOK es obligatorio')
         if self.encabezado_ip  == '':
             self.encabezado_ip = None
+        if self.entorno == 'produccion' and not self.turnstile_secreto.get_secret_value():
+            raise ValueError('En producción TURNSTILE_SECRETO es obligatorio (formulario de contacto)')
         if not 0 <= self.proxies_confiables <= 5:
             raise ValueError('PROXIES_CONFIABLES debe estar entre 0 y 5')
         if '*' in self.lista_origenes:

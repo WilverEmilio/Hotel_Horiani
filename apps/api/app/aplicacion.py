@@ -7,6 +7,10 @@ from .config.entorno import obtener_configuracion
 from .modulos.autenticacion.rutas.autenticacion_rutas import rutas_autenticacion
 from .modulos.bitacora.rutas.bitacora_rutas import rutas_bitacora
 from .modulos.clientes.rutas.clientes_rutas import rutas_clientes
+from .modulos.contacto.rutas.contacto_rutas import (
+    rutas_contacto,
+    rutas_contacto_publico,
+)
 from .modulos.contenido.rutas.contenido_rutas import (
     rutas_contenido,
     rutas_contenido_publico,
@@ -54,7 +58,9 @@ RUTAS = [
     rutas_contenido,
     rutas_bitacora,
     rutas_contenido_publico,
-    rutas_reportes
+    rutas_reportes,
+    rutas_contacto_publico,
+    rutas_contacto
 ]
 
 
