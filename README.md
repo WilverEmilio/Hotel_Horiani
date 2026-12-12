@@ -590,6 +590,7 @@ Todas van en el archivo `.env` de la **raíz** del proyecto. Las leen Docker (ba
 | `ORIGENES_CORS` | `http://localhost:4321,http://localhost:5173` | Direcciones de la web y el panel que pueden llamar a la API, separadas por coma. No se permite `*`, y en producción todas deben usar `https://` |
 | `URL_API` | `http://localhost:8000` | Dirección pública de la API (para la página de pago simulada) |
 | `URL_WEB` | `http://localhost:4321` | Dirección de la web (a dónde vuelve el cliente después de pagar y los enlaces de contraseña) |
+| `TURNSTILE_SECRETO` | (vacío) | Clave secreta de Cloudflare Turnstile para el formulario de contacto. Vacía = no se verifica (solo desarrollo y pruebas); **obligatoria en producción** |
 | `PASARELA` | `simulada` | `simulada` (página de pago de prueba; **no se permite en producción**) o `ninguna` (sin pagos en línea: el anticipo se cobra en el hotel) |
 | `PASARELA_SECRETO_WEBHOOK` | (vacío) | Clave para firmar los avisos de la pasarela. Vacía solo en desarrollo; **obligatoria** en pruebas y producción, salvo con `PASARELA=ninguna` |
 | `ENLACE_CONTRASENA_HORAS` | `24` | Vigencia del enlace para definir contraseña (1 a 72) |

@@ -8,15 +8,15 @@ Este documento explica **qué hay, por qué está así y cómo usarlo**. Los scr
 
 | Objeto | Cantidad |
 |---|---|
-| Scripts | 31 (`001` a `014`, `020` a `034`, `080_propietario.sql` y `090_semilla.sh`, incluido `013_usuario_api.sh`) + `semilla/datos_prueba.sql` |
-| Tablas | 43 |
+| Scripts | 33 (`001` a `015`, `020` a `035`, `080_propietario.sql` y `090_semilla.sh`, incluido `013_usuario_api.sh`) + `semilla/datos_prueba.sql` |
+| Tablas | 44 |
 | Vistas | 1 (`vw_cupones_conciliacion`) |
-| Stored procedures públicos | 137 (135 para la API y 2 de aprovisionamiento, solo para `horiani_ops`) |
+| Stored procedures públicos | 141 (139 para la API y 2 de aprovisionamiento, solo para `horiani_ops`) |
 | Rutinas internas (esquema `interno`, la API no las ve) | 31 |
-| Triggers | 40 (15 de protección, 25 de `actualizado_en`) |
-| Restricciones CHECK | 90 |
+| Triggers | 41 (15 de protección, 26 de `actualizado_en`) |
+| Restricciones CHECK | 99 |
 | Restricciones de exclusión (EXCLUDE) | 4 |
-| Índices | 131 (incluidos los de llaves primarias y UNIQUE) |
+| Índices | 135 (incluidos los de llaves primarias y UNIQUE) |
 
 ## Contenido
 
@@ -125,8 +125,9 @@ La numeración deja huecos a propósito: `001`–`019` estructura, `020`–`039`
 | `012_permisos.sql` | Rol `horiani_api` sin acceso a tablas, esquema `interno` cerrado, sin `EXECUTE` por defecto |
 | `013_usuario_api.sh` | Crea el usuario de la API como miembro de `horiani_api` y, si está `OPS_DB_USER`, el de aprovisionamiento como miembro de `horiani_ops` (con las contraseñas del `.env`) |
 | `014_enlace_contrasena.sql` | `enlace_contrasena`: enlaces de un solo uso para que un usuario sin contraseña la defina |
+| `015_mensaje_contacto.sql` | `mensaje_contacto` (formulario de la web) y el permiso `CONTACTO_GESTIONAR` para administrador y oficinista |
 | `020_sp_comun.sql` | Rutinas internas: errores, actor y permisos, hotel, paginación, bitácora |
-| `021_sp_seguridad.sql` … `034_sp_enlace_contrasena.sql` | Stored procedures por módulo (ver [catálogo](#11-catálogo-de-stored-procedures)) |
+| `021_sp_seguridad.sql` … `035_sp_contacto.sql` | Stored procedures por módulo (ver [catálogo](#11-catálogo-de-stored-procedures)) |
 | `080_propietario.sql` | Quita todo permiso que no sea de `horiani_owner`, `horiani_api` o `horiani_ops` (en Supabase, los de `anon`, `authenticated` y `service_role`). Después crea el rol `horiani_owner` (sin inicio de sesión ni superusuario) y le pasa la propiedad del esquema `interno` y de todas las tablas, vistas, tipos y funciones. Corre después de todos los demás para alcanzar cada objeto (ver [sección 4](#4-seguridad-del-acceso-a-datos)) |
 | `090_semilla.sh` | Carga `semilla/datos_prueba.sql` solo si `CARGAR_DATOS_PRUEBA=true` |
 | `semilla/datos_prueba.sql` | Datos de prueba (ver [sección 12](#12-datos-de-prueba)) |
@@ -185,9 +186,9 @@ El enunciado exige que **todo** acceso a datos (crear, editar y leer) sea por st
 
 ```mermaid
 flowchart LR
-    API["API FastAPI<br/>usuario API_DB_USER"] -- "EXECUTE sp_* con parámetros" --> SP["137 stored procedures<br/>SECURITY DEFINER<br/>dueño: horiani_owner"]
+    API["API FastAPI<br/>usuario API_DB_USER"] -- "EXECUTE sp_* con parámetros" --> SP["141 stored procedures<br/>SECURITY DEFINER<br/>dueño: horiani_owner"]
     SP --> INT["31 rutinas<br/>esquema interno"]
-    SP --> T[("43 tablas")]
+    SP --> T[("44 tablas")]
     INT --> T
     API -. "SELECT / INSERT / UPDATE / DELETE<br/>permiso denegado" .-x T
     API -. "permiso denegado sobre el esquema" .-x INT
@@ -212,7 +213,7 @@ Comprobar a mano quién es el dueño de los SP:
 ```sql
 SELECT pg_get_userbyid(proowner) AS dueno, count(*)
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'sp\_%'
- GROUP BY 1;   -- debe dar: horiani_owner | 137
+ GROUP BY 1;   -- debe dar: horiani_owner | 141
 ```
 
 ---
@@ -325,7 +326,7 @@ La reservación **solo** se confirma cuando llega el aviso de la pasarela al ser
 
 ## 6. Modelo de datos
 
-43 tablas en 7 áreas. El diccionario completo (cada columna, tipo, valor por defecto, restricción e índice) está en el [anexo](#17-anexo-diccionario-de-datos).
+44 tablas en 7 áreas. El diccionario completo (cada columna, tipo, valor por defecto, restricción e índice) está en el [anexo](#17-anexo-diccionario-de-datos).
 
 ### Vista general por área
 
@@ -379,7 +380,7 @@ flowchart TB
 |---|---|
 | `version_esquema` | Scripts aplicados (control de versiones de la base) |
 | `rol` | Los 6 roles: cliente, administrador, operador, oficinista, limpieza, lavandería |
-| `permiso` | Los 25 permisos (acciones) del sistema |
+| `permiso` | Los 26 permisos (acciones) del sistema |
 | `rol_permiso` | Qué permisos tiene cada rol |
 | `usuario` | Cuenta de acceso: correo, hash de contraseña (puede ser NULL), rol, intentos fallidos, bloqueo |
 | `token_refresco` | Hash de cada refresh token, su familia (sesión), expiración y revocación |
@@ -615,6 +616,7 @@ Los permisos están **en tablas** (`permiso`, `rol_permiso`), no escritos dentro
 | `BITACORA_VER` | ✓ |  |  |  |  |  |
 | `CLIENTES_ADMINISTRAR` | ✓ | ✓ |  |  |  |  |
 | `CLIENTES_GESTIONAR` | ✓ | ✓ | ✓ |  |  |  |
+| `CONTACTO_GESTIONAR` | ✓ | ✓ |  |  |  |  |
 | `CONTENIDO_WEB_GESTIONAR` | ✓ |  |  |  |  |  |
 | `CUPONES_GESTIONAR` | ✓ | ✓ |  |  |  |  |
 | `EMPLEADOS_GESTIONAR` | ✓ |  |  |  |  |  |
@@ -636,7 +638,7 @@ Los permisos están **en tablas** (`permiso`, `rol_permiso`), no escritos dentro
 | `RESERVACIONES_GESTIONAR` | ✓ | ✓ | ✓ |  |  |  |
 | `RESERVAR` |  |  |  |  |  | ✓ |
 | `USUARIOS_GESTIONAR` | ✓ |  |  |  |  |  |
-| **Total** | 24 | 13 | 7 | 4 | 2 | 1 |
+| **Total** | 25 | 14 | 7 | 4 | 2 | 1 |
 
 Reglas adicionales que no son permisos:
 
@@ -723,6 +725,13 @@ Las reglas completas acordadas con el cliente están en el documento de reglas d
 
 - Bloques editables por página, sección y clave, de tipo `texto`, `texto_largo`, `imagen` o `lista`. Un bloque de un hotel reemplaza al general (`id_hotel` NULL) en la página de ese hotel.
 - Imágenes: rutas que empiezan con `/` o URLs `https://`.
+
+### Contacto (RN-13)
+
+- Cualquier persona escribe desde la web sin cuenta, eligiendo el hotel de una lista. Campos: nombre, correo, teléfono (opcional), asunto (`reservacion`, `informacion`, `sugerencia`, `otro`) y mensaje (10 a 2000 caracteres).
+- Protección contra spam en la API: Cloudflare Turnstile, un campo trampa, 5 mensajes por hora por IP y 5 por día por correo. No se guarda la IP.
+- Lo leen el administrador (todos los hoteles) y el oficinista (sus hoteles). Estados: `nuevo` → `leido` → `respondido`, y `archivado`; no se vuelve a `nuevo`. La respuesta se da fuera del sistema (correo o WhatsApp). Cada cambio queda en la bitácora.
+- Los mensajes de más de 6 meses se borran solos (tarea de las 03:15).
 
 ### Bitácora
 
@@ -942,6 +951,16 @@ Todos los stored procedures con sesión reciben primero `p_id_usuario_actor` (en
 | `sp_seguridad_validar_enlace_contrasena` | Público (sin sesión) | Indica si el enlace sirve (no usado, no revocado, no vencido, usuario activo). Vacío si no. | `p_token_hash` | tabla: correo, nombres, tipo, expira_en |
 | `sp_seguridad_usar_enlace_contrasena` | Público (sin sesión) | Guarda el hash de la contraseña, marca el enlace como usado, desbloquea la cuenta y cierra sus sesiones. | `p_token_hash`, `p_contrasena_hash` | bigint (id_usuario) |
 | `sp_seguridad_depurar_vencidos` | Solo la API (sin usuario) | Borra de `token_refresco` y `enlace_contrasena` lo vencido, revocado o usado hace más de 30 días. No toca `evento_pasarela`. También borra los contadores de `limite_peticion` vencidos. Con candado: si otra copia ya lo ejecuta, devuelve ceros. La API lo ejecuta a las 03:00. | — | tabla: tokens_borrados, enlaces_borrados, limites_borrados |
+
+
+### `035_sp_contacto.sql` — Mensajes de contacto
+
+| Stored procedure | Quién lo puede usar | Qué hace | Parámetros | Devuelve |
+|---|---|---|---|---|
+| `sp_contacto_crear_publico` | Público (sin sesión) | Guarda un mensaje del formulario de la web. Valida hotel activo, nombre, correo, teléfono, asunto y largo del mensaje. | `p_id_hotel`, `p_nombre`, `p_correo`, `p_telefono`, `p_asunto`, `p_mensaje` | bigint |
+| `sp_contacto_listar` | CONTACTO_GESTIONAR (en sus hoteles) | Mensajes de un hotel, los nuevos primero, con filtro por estado. | `p_id_usuario_actor`, `p_id_hotel`, `p_estado`, `p_pagina`, `p_tamano` | tabla: id_mensaje_contacto, nombre, correo, telefono, asunto, mensaje, estado, atendido_por, creado_en, actualizado_en, total_registros |
+| `sp_contacto_cambiar_estado` | CONTACTO_GESTIONAR (en sus hoteles) | Marca leído, respondido o archivado y lo registra en la bitácora. Un mensaje de otro hotel responde 404. | `p_id_usuario_actor`, `p_id_mensaje`, `p_estado` | void |
+| `sp_contacto_depurar` | Solo la API (sin usuario) | Borra los mensajes de más de 6 meses. Con candado, como `sp_seguridad_depurar_vencidos`. La API lo ejecuta a las 03:15. | — | integer (borrados) |
 
 ### Rutinas internas
 
@@ -1164,11 +1183,13 @@ BEGIN
 
     -- ... lógica; errores con interno.sp_comun_error('HH422', 'codigo', 'Mensaje')
     -- ... interno.sp_comun_registrar_bitacora(...) si cambia datos
+    
 
     RETURN QUERY SELECT ...;
 END;
 $$;
 
+REVOKE ALL ON FUNCTION sp_modulo_accion(BIGINT, BIGINT, VARCHAR) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sp_modulo_accion(BIGINT, BIGINT, VARCHAR) TO horiani_api;
 
 INSERT INTO version_esquema (script) VALUES ('035_nombre.sql');
@@ -1987,6 +2008,25 @@ Restricciones:
 - `ex_bloqueo_habitacion_traslape` (EXCLUDE): `EXCLUDE USING gist (id_habitacion WITH =, periodo WITH &&) WHERE (activo)`
 
 ### Bitácora y contenido web
+
+#### `mensaje_contacto`
+
+Mensajes del formulario de contacto de la web. Se borran a los 6 meses.
+
+| Columna | Tipo | Nulo | Por defecto | Notas |
+|---|---|---|---|---|
+| `id_mensaje_contacto` | bigint identity | no | | PK |
+| `id_hotel` | bigint | no | | FK `hotel` |
+| `nombre` | varchar(100) | no | | 2 a 100 caracteres |
+| `correo` | citext | no | | formato de correo |
+| `telefono` | varchar(20) | sí | | 7 a 20 de `0-9 + - espacio` |
+| `asunto` | varchar(15) | no | | `reservacion`, `informacion`, `sugerencia`, `otro` |
+| `mensaje` | text | no | | 10 a 2000 caracteres |
+| `estado` | varchar(12) | no | `'nuevo'` | `nuevo`, `leido`, `respondido`, `archivado` |
+| `atendido_por` | bigint | sí | | FK `usuario`; nulo solo si el estado es `nuevo` |
+| `creado_en` / `actualizado_en` | timestamptz | no | `now()` | `actualizado_en` por trigger |
+
+Índices: `(id_hotel, estado, creado_en DESC)` para la bandeja y `(creado_en)` para la depuración.
 
 #### `bitacora`
 

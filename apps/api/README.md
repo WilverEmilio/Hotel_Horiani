@@ -417,6 +417,7 @@ La lista completa, con los campos de cada ruta y la opción de probarlas, está 
 | GET | `/publico/hoteles/{idHotel}/disponibilidad` 🔓 | Disponibilidad y precio por tipo para unas fechas |
 | GET | `/publico/hoteles/{idHotel}/tipos-habitacion/{idTipo}/habitaciones-libres` 🔓 | Números de habitación libres de un tipo |
 | GET | `/publico/hoteles/{slug}/contenido/{pagina}` 🔓 | Contenido publicado de una página |
+| POST | `/publico/contacto` 🔓 | Mensaje del formulario de contacto (Turnstile, campo trampa y límites) |
 
 ### Autenticación y usuarios
 
@@ -554,6 +555,8 @@ La lista completa, con los campos de cada ruta y la opción de probarlas, está 
 | GET | `/bitacora` | Bitácora con filtros |
 | GET | `/bitacora/catalogo` | Módulos y entidades (para filtros) |
 | GET | `/bitacora/{entidad}/{idRegistro}` | Historial de un registro |
+| GET | `/contacto/mensajes` | Mensajes de contacto de un hotel |
+| PATCH | `/contacto/mensajes/{id}/estado` | Marcar leído, respondido o archivado |
 
 **Quién puede usar cada ruta** lo decide el stored procedure según los permisos del rol. La matriz de permisos está en [`db/README.md`, sección 9](../../db/README.md#9-roles-y-permisos). En los reportes, no enviar `idHotel` da el consolidado de los 4 hoteles, y eso solo lo puede pedir el administrador.
 
@@ -614,6 +617,7 @@ Están en `app/job/tareas_programadas.py`, con APScheduler. Se inician en el cic
 | `expirar_reservaciones` | Cada minuto | `sp_reservaciones_expirar_pendientes` | Pasa a `expirada` las reservaciones sin anticipo cuyo plazo venció, y libera sus habitaciones |
 | `sincronizar_mantenimiento` | Todos los días a las 00:05 (Guatemala) | `sp_mantenimiento_sincronizar_estados` | Pone en `en_mantenimiento` las habitaciones cuyo bloqueo empieza ese día, y devuelve a `disponible` las que terminaron su bloqueo |
 | `depurar_sesiones` | Todos los días a las 03:00 (Guatemala) | `sp_seguridad_depurar_vencidos` | Borra refresh tokens y enlaces de contraseña vencidos, revocados o usados hace más de 30 días |
+| `depurar_contacto` | Todos los días a las 03:15 (Guatemala) | `sp_contacto_depurar` | Borra los mensajes de contacto de más de 6 meses |
 
 - Si una tarea falla, se escribe el error en el log y el reloj sigue funcionando.
 - `coalesce=True` y `max_instances=1`: nunca corren dos a la vez ni se acumulan ejecuciones atrasadas.
@@ -804,6 +808,7 @@ uv run pytest
 | `test_estructura_bd.py` (8) | Todos los SP públicos validan permisos, la API no toca tablas ni el esquema `interno`, ninguna rutina interna es `SECURITY DEFINER`, nada es del superusuario, la API no puede aprovisionar, `horiani_ops` solo puede aprovisionar y ningún rol ajeno (PUBLIC, o `anon` en Supabase) tiene permisos |
 | `test_borde.py` (11) | IP real con y sin proxy, encabezado de la plataforma con prioridad y su respaldo, IP inválida descartada, límite separado por visitante detrás del proxy, contador compartido en la base, cuerpos de 2 MB con y sin `Content-Length` (413), webhook grande (413), cuerpo normal en trozos |
 | `test_reglas.py` (9) | Tokens sin `rol`, `aud` o `iat` → 401; no se cambia el tipo de una habitación con reservaciones; la tarea de mantenimiento libera bloqueos viejos; una tarea ocupada por otra copia no se repite |
+| `test_contacto.py` (20) | Mensaje válido llega a la bandeja, datos inválidos (400), hotel inexistente (404), campo trampa (201 sin guardar), Turnstile rechazado o sin token (400), 5 por hora por IP y 5 por día por correo (429), quién puede ver la bandeja, cambios de estado con bitácora, mensaje de otro hotel (404) |
 
 **Las pruebas crean datos** (reservaciones en fechas al azar, que luego cancelan) en la base de desarrollo. No las corra contra producción.
 
@@ -825,6 +830,7 @@ Si falla una, pytest muestra cuál, en qué línea y qué respondió la API. Lo 
 | `POST /pagos/avisos/{pasarela}` (webhook) | 60 por minuto por IP | 429 |
 | Tamaño del cuerpo, con o sin `Content-Length` | 1 MiB | 413 |
 | Listas en el cuerpo (habitaciones, ítems…) | Un máximo por esquema | 400 |
+| `POST /publico/contacto` | 5 por hora por IP **y** 5 por día por correo, más Turnstile y campo trampa | 429 / 400 |
 
 **Encabezados que agrega a toda respuesta:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`; `Cache-Control: no-store` en `/auth/*`; y `Strict-Transport-Security` cuando `COOKIE_SEGURA=true`.
 
