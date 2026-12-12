@@ -1,0 +1,45 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import EncabezadoPagina from "../components/ui/EncabezadoPagina.astro";
+import FormularioContacto from "../components/contacto/FormularioContacto";
+import HotelesContacto from "../components/contacto/HotelesContacto.astro";
+import { api, URL_API } from "../lib/api";
+
+const hoteles = await api.hoteles();
+const principal = await api.hotel(hoteles[0].slug);
+
+const sitekey = import.meta.env.PUBLIC_TURNSTILE_SITEKEY || "1x00000000000000000000AA";
+---
+
+<BaseLayout
+  title="Contacto"
+  description="Escríbanos o llámenos: teléfono, WhatsApp y correo de cada hotel de Hotel Horiani."
+  navTransparent
+>
+  <EncabezadoPagina
+    antetitulo="Contacto"
+    titulo="Estamos para atenderle"
+    descripcion="Escríbanos por el formulario o comuníquese directamente con el hotel que prefiera."
+    foto={principal.carrusel[2] ?? principal.carrusel[0] ?? null}
+  />
+
+  <section class="bg-fondo py-20 md:py-28">
+    <div class="mx-auto grid max-w-7xl gap-10 px-5 md:px-8 lg:grid-cols-[1.5fr_1fr] lg:gap-14">
+      <div data-revelar class="rounded-tarjeta bg-superficie p-6 shadow-suave md:p-10">
+        <h2 class="text-3xl text-marino-900 md:text-4xl">Envíenos un mensaje</h2>
+        <p class="mt-2 mb-8 text-texto-suave">Le responderemos al correo o teléfono que nos deje.</p>
+        <FormularioContacto
+          client:visible
+          hoteles={hoteles.map((h) => ({ idHotel: h.idHotel, nombre: h.nombre, ciudad: h.ciudad }))}
+          urlApi={URL_API}
+          sitekeyTurnstile={sitekey}
+        />
+      </div>
+
+      <aside>
+        <h2 class="mb-6 text-3xl text-marino-900">Nuestros hoteles</h2>
+        <HotelesContacto hoteles={hoteles} />
+      </aside>
+    </div>
+  </section>
+</BaseLayout>

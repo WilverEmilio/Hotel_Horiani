@@ -1,4 +1,4 @@
-const URL_API = (
+export const URL_API = (
     import.meta.env.PUBLIC_API_URL ?? 'http://127.0.0.1:8000/'
 ).replace(/\/+$/, "");
 

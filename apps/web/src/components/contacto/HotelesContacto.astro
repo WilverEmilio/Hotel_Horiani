@@ -1,0 +1,65 @@
+---
+import type {Hotel} from '../../lib/api';
+interface Props{
+    hoteles: Hotel[];
+}
+const {hoteles} = Astro.props;
+
+const internacional = (telefono: string) => {
+    const digitos = telefono.replace(/\D/g, "");
+    return digitos.length === 8 ? `502${digitos}` : digitos;
+};
+
+const textoWhatsapp = (nombre: string) =>
+  encodeURIComponent(`Hola, les escribo desde la página web de ${nombre}.`);
+---
+
+
+<ul data-revelar-hijos class="grid gap-5">
+  {
+    hoteles.map((h) => (
+      <li class="rounded-tarjeta border border-borde bg-superficie p-6 shadow-suave">
+        <h3 class="text-2xl text-marino-900">{h.nombre}</h3>
+        <p class="mt-1 flex items-start gap-2 text-texto-suave">
+          <i class="ti ti-map-pin mt-1 text-dorado-700" aria-hidden="true" />
+          {h.direccion}, {h.ciudad}
+        </p>
+
+        <div class="mt-5 flex flex-wrap gap-2">
+          {h.telefono && (
+            <a
+              href={`tel:+${internacional(h.telefono)}`}
+              class="inline-flex items-center gap-2 rounded-boton border border-marino-200 px-4 py-2 text-sm font-medium text-marino-800
+                     transition hover:border-marino-700 hover:bg-marino-50"
+            >
+              <i class="ti ti-phone" aria-hidden="true" />
+              {h.telefono}
+            </a>
+          )}
+          {h.telefono && (
+            <a
+              href={`https://wa.me/${internacional(h.telefono)}?text=${textoWhatsapp(h.nombre)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 rounded-boton bg-[#25D366] px-4 py-2 text-sm font-medium text-white transition
+                     hover:bg-[#1ebe5b]"
+            >
+              <i class="ti ti-brand-whatsapp" aria-hidden="true" />
+              WhatsApp
+            </a>
+          )}
+          {h.correo && (
+            <a
+              href={`mailto:${h.correo}`}
+              class="inline-flex items-center gap-2 rounded-boton border border-marino-200 px-4 py-2 text-sm font-medium text-marino-800
+                     transition hover:border-marino-700 hover:bg-marino-50"
+            >
+              <i class="ti ti-mail" aria-hidden="true" />
+              Correo
+            </a>
+          )}
+        </div>
+      </li>
+    ))
+  }
+</ul>
