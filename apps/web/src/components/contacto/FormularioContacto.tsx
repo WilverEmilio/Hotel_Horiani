@@ -12,6 +12,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import "../../styles/campo.css";
 import "./FormularioContacto.css";
 
 export interface HotelOpcion {

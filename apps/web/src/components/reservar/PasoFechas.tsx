@@ -1,5 +1,8 @@
 import { useState, type SubmitEvent } from "react";
+import "../../styles/campo.css";
+import "./PasoFechas.css";
 import { hoy, noches, sumarDias } from "../../lib/fechas";
+import CampoHuespedes from "./CampoHuespedes";
 import SelectorHotel from "./SelectorHotel";
 import type { Busqueda, HotelReserva } from "./tipos";
 
@@ -35,11 +38,6 @@ export default function PasoFechas({ hoteles, inicial, buscando, alBuscar }: Pro
     alBuscar(b);
   };
 
-  const etiqueta = "mb-1.5 block text-sm font-medium text-marino-900";
-  const control =
-    "w-full rounded-[0.875rem] border-[1.5px] border-borde bg-superficie px-4 py-3 text-texto transition " +
-    "focus:border-marino-600 focus:outline-none focus:ring-[3px] focus:ring-marino-600/15";
-
   return (
     <form onSubmit={enviar} className="grid gap-6">
       <div>
@@ -59,9 +57,8 @@ export default function PasoFechas({ hoteles, inicial, buscando, alBuscar }: Pro
         )}
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[1fr_1fr_0.7fr_auto] lg:items-end">
-        <div>
-          <label htmlFor="r-entrada" className={etiqueta}>Entrada</label>
+      <div className="grid gap-5 pt-2 md:grid-cols-2 lg:grid-cols-[1fr_1fr_0.8fr_auto] lg:items-start">
+        <div className="campo">
           <input
             id="r-entrada"
             type="date"
@@ -70,49 +67,58 @@ export default function PasoFechas({ hoteles, inicial, buscando, alBuscar }: Pro
             max={maximoEntrada}
             value={b.entrada}
             onChange={(e) => cambiarEntrada(e.target.value)}
-            className={control}
+            className="campo__control"
           />
+          <label htmlFor="r-entrada" className="campo__etiqueta">Entrada</label>
         </div>
 
         <div>
-          <label htmlFor="r-salida" className={etiqueta}>
-            Salida {totalNoches > 0 && <span className="font-normal text-texto-suave">· {totalNoches} {totalNoches === 1 ? "noche" : "noches"}</span>}
-          </label>
-          <input
-            id="r-salida"
-            type="date"
-            required
-            min={sumarDias(b.entrada, 1)}
-            max={sumarDias(b.entrada, MAX_NOCHES)}
-            value={b.salida}
-            onChange={(e) => setB({ ...b, salida: e.target.value })}
-            className={control}
-          />
+          <div className="campo">
+            <input
+              id="r-salida"
+              type="date"
+              required
+              min={sumarDias(b.entrada, 1)}
+              max={sumarDias(b.entrada, MAX_NOCHES)}
+              value={b.salida}
+              onChange={(e) => setB({ ...b, salida: e.target.value })}
+              aria-describedby="r-noches"
+              className="campo__control"
+            />
+            <label htmlFor="r-salida" className="campo__etiqueta">Salida</label>
+          </div>
+          {totalNoches > 0 && (
+            <p id="r-noches" className="mt-1.5 pl-1 text-sm text-texto-suave">
+              {totalNoches} {totalNoches === 1 ? "noche" : "noches"}
+            </p>
+          )}
         </div>
 
-        <div>
-          <label htmlFor="r-huespedes" className={etiqueta}>Huéspedes</label>
-          <input
-            id="r-huespedes"
-            type="number"
-            required
-            min={1}
-            max={20}
-            value={b.huespedes}
-            onChange={(e) => setB({ ...b, huespedes: Number(e.target.value) })}
-            className={control}
-          />
-        </div>
+        <CampoHuespedes valor={b.huespedes} alCambiar={(huespedes) => setB({ ...b, huespedes })} />
 
         <button
           type="submit"
           disabled={buscando}
-          className="inline-flex items-center justify-center gap-2 rounded-boton bg-acento px-7 py-3.5 font-semibold text-marino-950
-                     transition duration-300 ease-suave hover:bg-acento-hover disabled:cursor-wait disabled:opacity-70
-                     md:col-span-2 lg:col-span-1"
+          aria-busy={buscando}
+          className="inline-flex min-h-14 min-w-[13rem] items-center justify-center gap-2 rounded-boton bg-acento px-7
+                     font-semibold text-marino-950 transition duration-300 ease-suave hover:bg-acento-hover
+                     disabled:cursor-wait md:col-span-2 lg:col-span-1"
         >
-          <i className={`ti ${buscando ? "ti-loader-2 animate-spin" : "ti-search"}`} aria-hidden="true" />
-          {buscando ? "Buscando…" : "Ver disponibilidad"}
+          {buscando ? (
+            <>
+              <span className="puntos-carga" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              Buscando
+            </>
+          ) : (
+            <>
+              <i className="ti ti-search" aria-hidden="true" />
+              Ver disponibilidad
+            </>
+          )}
         </button>
       </div>
     </form>
