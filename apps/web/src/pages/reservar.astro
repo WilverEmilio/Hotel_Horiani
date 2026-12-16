@@ -1,0 +1,31 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import FlujoReserva from "../components/reservar/FlujoReserva";
+import { api } from "../lib/api";
+
+const hoteles = await api.hoteles();
+const conTipos = await Promise.all(
+  hoteles.map(async (h) => ({
+    idHotel: h.idHotel,
+    nombre: h.nombre,
+    slug: h.slug,
+    ciudad: h.ciudad,
+    tipos: await api.tiposHabitacion(h.idHotel),
+  })),
+);
+---
+
+<BaseLayout title="Reservar" description="Reserve en Hotel Horiani: elija hotel, fechas y habitaciones, y pague el anticipo en línea.">
+  <section class="bg-fondo pt-nav">
+    <div class="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-16">
+      <header class="mb-10">
+        <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Reservación en línea</p>
+        <h1 class="mt-2 text-4xl text-marino-900 md:text-5xl">Reserve su estadía</h1>
+        <p class="mt-3 max-w-2xl text-lg text-texto-suave">
+          Elija las fechas y el tipo de habitación. Paga el 50 % en línea para confirmar y el resto en el hotel.
+        </p>
+      </header>
+      <FlujoReserva client:load hoteles={conTipos} />
+    </div>
+  </section>
+</BaseLayout>

@@ -1,5 +1,5 @@
 export const URL_API = (
-    import.meta.env.PUBLIC_API_URL ?? 'http://127.0.0.1:8000/'
+    import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8000'
 ).replace(/\/+$/, "");
 
 export interface Imagen{
