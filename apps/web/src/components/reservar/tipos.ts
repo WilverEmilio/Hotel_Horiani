@@ -22,7 +22,7 @@ export interface Disponible {
     capacidadMaxima: number;
     habitacionesDisponibles: number;
     noches: number;
-    precioestancia: number;
+    precioEstancia: number;
     precioNocheMinimo: number;
     precioNocheMaximo: number;
 }

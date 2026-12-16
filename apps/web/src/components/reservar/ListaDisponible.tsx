@@ -69,7 +69,7 @@ export default function ListaDisponibles({ disponibles, tipos, huespedes }: Prop
                   </p>
                 </div>
                 <p className="text-right">
-                  <span className="font-display text-3xl text-marino-700">{formatoQuetzales(d.precioestancia)}</span>
+                  <span className="font-display text-3xl text-marino-700">{formatoQuetzales(d.precioEstancia)}</span>
                   <span className="block text-sm text-texto-suave">
                     {d.noches} {d.noches === 1 ? "noche" : "noches"} · por habitación
                   </span>

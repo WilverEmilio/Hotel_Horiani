@@ -98,3 +98,15 @@
     }
   }
 }
+
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  display: block;
+  min-height: 3.25rem;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}

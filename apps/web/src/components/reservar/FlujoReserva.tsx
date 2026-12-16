@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { URL_API } from "../../lib/api";
 import { esFecha, fechaCorta, hoy, sumarDias } from "../../lib/fechas";
+import Stepper, { Step } from "../ui/Stepper";
 import ListaDisponibles from "./ListaDisponible";
 import PasoFechas from "./PasoFechas";
 import type { Busqueda, Disponible, HotelReserva } from "./tipos";
@@ -10,8 +11,20 @@ interface Props {
   hoteles: HotelReserva[];
 }
 
-const PASOS = ["Fechas", "Habitaciones", "Confirmar"];
-
+/** Colores del Stepper de React Bits con la paleta del sitio (marino y arena). */
+const TEMA_STEPPER = {
+  "--stepper-frame": "#ffffff",
+  "--stepper-frame-edge": "var(--color-arena-200)",
+  "--stepper-frame-highlight": "#ffffff",
+  "--stepper-frame-shadow": "0 24px 48px -28px rgb(18 40 80 / 0.35), 0 6px 16px -10px rgb(18 40 80 / 0.15)",
+  "--stepper-well": "var(--color-arena-100)",
+  "--stepper-tile": "#ffffff",
+  "--stepper-tile-edge": "var(--color-arena-200)",
+  "--stepper-ink": "var(--color-marino-900)",
+  "--stepper-muted": "var(--color-arena-600)",
+  "--stepper-faint": "var(--color-arena-300)",
+  "--stepper-hover-fill": "rgb(18 40 80 / 0.04)",
+} as CSSProperties;
 
 function busquedaDesdeUrl(hoteles: HotelReserva[]): { busqueda: Busqueda; completa: boolean } {
   const q = new URLSearchParams(window.location.search);
@@ -35,12 +48,22 @@ function guardarEnUrl(b: Busqueda, hoteles: HotelReserva[]) {
 }
 
 export default function FlujoReserva({ hoteles }: Props) {
+  const [paso, setPaso] = useState(1);
   const [busqueda, setBusqueda] = useState<Busqueda | null>(null);
   const [inicial, setInicial] = useState<Busqueda | null>(null);
   const [disponibles, setDisponibles] = useState<Disponible[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const resultados = useRef<HTMLDivElement>(null);
+  const inicio = useRef<HTMLDivElement>(null);
+
+  // Cambia de paso y, si el inicio del flujo quedó arriba de la pantalla, sube hasta él.
+  const irAPaso = (n: number) => {
+    setPaso(n);
+    requestAnimationFrame(() => {
+      const arriba = inicio.current?.getBoundingClientRect().top ?? 0;
+      if (arriba < 0) inicio.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
 
   const buscar = async (b: Busqueda) => {
     setBuscando(true);
@@ -53,13 +76,13 @@ export default function FlujoReserva({ hoteles }: Props) {
       });
       const cuerpo = await r.json().catch(() => null);
       if (!r.ok) {
-        setDisponibles(null);
         setError(cuerpo?.mensaje ?? "No se pudo consultar la disponibilidad. Intente de nuevo.");
         return;
       }
+      setInicial(b); // al volver al paso 1, el formulario conserva lo que se buscó
       setBusqueda(b);
       setDisponibles(cuerpo.datos as Disponible[]);
-      requestAnimationFrame(() => resultados.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      irAPaso(2);
     } catch {
       setError("No se pudo conectar con el servidor. Revise su conexión e intente de nuevo.");
     } finally {
@@ -71,76 +94,78 @@ export default function FlujoReserva({ hoteles }: Props) {
     const { busqueda: b, completa } = busquedaDesdeUrl(hoteles);
     setInicial(b);
     if (completa) buscar(b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pasoActual = disponibles ? 1 : 0;
   const hotel = hoteles.find((h) => h.idHotel === busqueda?.idHotel);
+
+  if (!inicial) {
+    return <div className="h-64 animate-pulse rounded-tarjeta bg-arena-100" aria-hidden="true" />;
+  }
 
   return (
     <MotionConfig reducedMotion="user">
-      <ol className="mb-10 flex items-center gap-2 sm:gap-4" aria-label="Pasos de la reservación">
-        {PASOS.map((nombre, i) => {
-          const estado = i < pasoActual ? "hecho" : i === pasoActual ? "actual" : "pendiente";
-          return (
-            <li key={nombre} className="flex flex-1 items-center gap-2 sm:gap-3" aria-current={estado === "actual" ? "step" : undefined}>
-              <span
-                className={`relative grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors ${
-                  estado === "pendiente" ? "bg-arena-100 text-texto-suave" : "text-white"
-                }`}
-              >
-                {estado !== "pendiente" && (
-                  <motion.span
-                    layoutId={estado === "actual" ? "paso-actual" : undefined}
-                    className={`absolute inset-0 rounded-full ${estado === "actual" ? "bg-marino-800" : "bg-exito"}`}
-                  />
+      <div ref={inicio} className="scroll-mt-nav">
+        <Stepper
+          step={paso}
+          onStepChange={irAPaso}
+          linear
+          showFooter={false}
+          theme="light"
+          accentColor="#152e56"
+          width="100%"
+          radius={20}
+          style={TEMA_STEPPER}
+        >
+          <Step title="Fechas">
+            <div className="p-2 md:p-4">
+              <PasoFechas hoteles={hoteles} inicial={inicial} buscando={buscando} alBuscar={buscar} />
+              <AnimatePresence>
+                {error && (
+                  <motion.p
+                    role="alert"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="mt-6 flex items-start gap-2 rounded-boton bg-error/10 px-5 py-3 text-error"
+                  >
+                    <i className="ti ti-alert-circle mt-0.5" aria-hidden="true" />
+                    {error}
+                  </motion.p>
                 )}
-                <span className="relative">{estado === "hecho" ? <i className="ti ti-check" aria-hidden="true" /> : i + 1}</span>
-              </span>
-              <span className={`hidden text-sm font-medium sm:block ${estado === "pendiente" ? "text-texto-suave" : "text-marino-900"}`}>
-                {nombre}
-              </span>
-              {i < PASOS.length - 1 && <span className="h-px flex-1 bg-borde" aria-hidden="true" />}
-            </li>
-          );
-        })}
-      </ol>
+              </AnimatePresence>
+            </div>
+          </Step>
 
-      <div className="rounded-tarjeta bg-superficie p-6 shadow-suave md:p-8">
-        {inicial ? (
-          <PasoFechas hoteles={hoteles} inicial={inicial} buscando={buscando} alBuscar={buscar} />
-        ) : (
-          <div className="h-[84px] animate-pulse rounded-[0.875rem] bg-arena-100" aria-hidden="true" />
-        )}
-      </div>
+          <Step title="Habitaciones">
+            {disponibles && busqueda && hotel && (
+              <section className="p-2 md:p-4">
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <h2 className="text-3xl text-marino-900">Habitaciones en {hotel.nombre}</h2>
+                    <p className="mt-1 text-texto-suave">
+                      {fechaCorta(busqueda.entrada)} → {fechaCorta(busqueda.salida)} · {busqueda.huespedes}{" "}
+                      {busqueda.huespedes === 1 ? "huésped" : "huéspedes"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => irAPaso(1)}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-marino-700 underline-offset-4 hover:underline"
+                  >
+                    <i className="ti ti-pencil" aria-hidden="true" />
+                    Cambiar búsqueda
+                  </button>
+                </header>
+                <ListaDisponibles disponibles={disponibles} tipos={hotel.tipos} huespedes={busqueda.huespedes} />
+              </section>
+            )}
+          </Step>
 
-      <AnimatePresence>
-        {error && (
-          <motion.p
-            role="alert"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="mt-6 flex items-start gap-2 rounded-boton bg-error/10 px-5 py-3 text-error"
-          >
-            <i className="ti ti-alert-circle mt-0.5" aria-hidden="true" />
-            {error}
-          </motion.p>
-        )}
-      </AnimatePresence>
-
-      <div ref={resultados} className="scroll-mt-nav">
-        {disponibles && busqueda && hotel && (
-          <section className="mt-12" aria-live="polite">
-            <header className="mb-6">
-              <h2 className="text-3xl text-marino-900">Habitaciones en {hotel.nombre}</h2>
-              <p className="mt-1 text-texto-suave">
-                {fechaCorta(busqueda.entrada)} → {fechaCorta(busqueda.salida)} · {busqueda.huespedes}{" "}
-                {busqueda.huespedes === 1 ? "huésped" : "huéspedes"}
-              </p>
-            </header>
-            <ListaDisponibles disponibles={disponibles} tipos={hotel.tipos} huespedes={busqueda.huespedes} />
-          </section>
-        )}
+          <Step title="Confirmar">
+            <p className="p-4 text-texto-suave">Se completa en el paso 6D.</p>
+          </Step>
+        </Stepper>
       </div>
     </MotionConfig>
   );
