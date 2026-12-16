@@ -10,7 +10,7 @@
  * - Motion: el formulario se cambia por el mensaje de "enviado" con una transición suave.
  * Estilos de los campos y del botón: FormularioContacto.css (adaptados de Uiverse.io).
  */
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import "./FormularioContacto.css";
 
@@ -134,7 +134,7 @@ export default function FormularioContacto({ hoteles, urlApi, sitekeyTurnstile }
     if (errores[campo]) setErrores((e) => ({ ...e, [campo]: undefined }));
   };
 
-  const enviar = async (e: FormEvent) => {
+  const enviar = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorGeneral(null);
     if (!token) {
