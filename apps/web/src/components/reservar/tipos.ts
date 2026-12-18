@@ -28,3 +28,5 @@ export interface Disponible {
     precioNocheMinimo: number;
     precioNocheMaximo: number;
 }
+
+export type Seleccion = Record<number, number[]>;

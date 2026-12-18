@@ -1,15 +1,20 @@
 import { formatoQuetzales, type TipoHabitacion } from "../../lib/api";
 import { BlurFade } from "../ui/BlurFade";
 import { MagicCard } from "../ui/MagicCard";
-import type { Disponible } from "./tipos";
+import EleccionHabitaciones from "./EleccionHabitaciones";
+import type { Disponible, Seleccion } from "./tipos";
+
 
 interface Props {
   disponibles: Disponible[];
   tipos: TipoHabitacion[];
   huespedes: number;
+  seleccion: Seleccion;
+  faltantes: number;
+  alCambiar: (idTipoHabitacion: number, habitaciones: number[]) => void;
 }
 
-export default function ListaDisponibles({ disponibles, tipos, huespedes }: Props) {
+export default function ListaDisponibles({ disponibles, tipos, huespedes, seleccion, faltantes, alCambiar }: Props) {
   const capacidadTotal = disponibles.reduce((s, d) => s + d.capacidadMaxima * d.habitacionesDisponibles, 0);
 
   if (disponibles.every((d) => d.habitacionesDisponibles === 0) || capacidadTotal < huespedes) {
@@ -28,10 +33,17 @@ export default function ListaDisponibles({ disponibles, tipos, huespedes }: Prop
         const tipo = tipos.find((t) => t.idTipoHabitacion === d.idTipoHabitacion);
         const foto = tipo?.imagenes[0];
         const agotada = d.habitacionesDisponibles === 0;
+        const elegidas = seleccion[d.idTipoHabitacion] ?? [];
         const personas = d.capacidadMaxima === 1 ? "persona" : "personas";
         return (
           <li key={d.idTipoHabitacion}>
-            <BlurFade delay={i * 0.08} offset={12} direction="up" inView className="rounded-tarjeta shadow-suave">
+            <BlurFade
+              delay={i * 0.08}
+              offset={12}
+              direction="up"
+              inView
+              className={`rounded-tarjeta shadow-suave transition-shadow ${elegidas.length ? "ring-2 ring-marino-700" : ""}`}
+            >
               <MagicCard
                 className="border-borde"
                 gradientSize={260}
@@ -104,6 +116,16 @@ export default function ListaDisponibles({ disponibles, tipos, huespedes }: Prop
                           </li>
                         ))}
                       </ul>
+                    )}
+
+                    {!agotada && (
+                      <EleccionHabitaciones
+                        habitaciones={elegidas}
+                        disponibles={d.habitacionesDisponibles}
+                        capacidad={d.capacidadMaxima}
+                        faltantes={faltantes}
+                        alCambiar={(h) => alCambiar(d.idTipoHabitacion, h)}
+                      />
                     )}
                   </div>
                 </div>

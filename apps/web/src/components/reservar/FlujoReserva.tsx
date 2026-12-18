@@ -5,7 +5,8 @@ import { esFecha, fechaCorta, hoy, sumarDias } from "../../lib/fechas";
 import Stepper, { Step } from "../ui/Stepper";
 import ListaDisponibles from "./ListaDisponible";
 import PasoFechas from "./PasoFechas";
-import type { Busqueda, Disponible, HotelReserva } from "./tipos";
+import type { Busqueda, Disponible, HotelReserva, Seleccion } from "./tipos";
+import AvisoHuespedes from "./AvisoHuespedes";
 
 interface Props {
   hoteles: HotelReserva[];
@@ -54,6 +55,7 @@ export default function FlujoReserva({ hoteles }: Props) {
   const [disponibles, setDisponibles] = useState<Disponible[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [seleccion, setSeleccion] = useState<Seleccion>({});
   const inicio = useRef<HTMLDivElement>(null);
 
   // Cambia de paso y, si el inicio del flujo quedó arriba de la pantalla, sube hasta él.
@@ -82,6 +84,7 @@ export default function FlujoReserva({ hoteles }: Props) {
       setInicial(b); // al volver al paso 1, el formulario conserva lo que se buscó
       setBusqueda(b);
       setDisponibles(cuerpo.datos as Disponible[]);
+      setSeleccion({});
       irAPaso(2);
     } catch {
       setError("No se pudo conectar con el servidor. Revise su conexión e intente de nuevo.");
@@ -98,6 +101,16 @@ export default function FlujoReserva({ hoteles }: Props) {
   }, []);
 
   const hotel = hoteles.find((h) => h.idHotel === busqueda?.idHotel);
+
+  const asignados = Object.values(seleccion).flat().reduce((s, n) => s + n, 0);
+
+  const cambiarSeleccion = (idTipoHabitacion: number, habitaciones: number[]) =>
+    setSeleccion((actual) => {
+      const nueva = { ...actual };
+      if (habitaciones.length) nueva[idTipoHabitacion] = habitaciones;
+      else delete nueva[idTipoHabitacion];
+      return nueva;
+    });
 
   if (!inicial) {
     return <div className="h-64 animate-pulse rounded-tarjeta bg-arena-100" aria-hidden="true" />;
@@ -157,7 +170,17 @@ export default function FlujoReserva({ hoteles }: Props) {
                     Cambiar búsqueda
                   </button>
                 </header>
-                <ListaDisponibles disponibles={disponibles} tipos={hotel.tipos} huespedes={busqueda.huespedes} />
+                <ListaDisponibles
+                  disponibles={disponibles}
+                  tipos={hotel.tipos}
+                  huespedes={busqueda.huespedes}
+                  seleccion={seleccion}
+                  faltantes={busqueda.huespedes - asignados}
+                  alCambiar={cambiarSeleccion}
+                />
+                <div className="mt-6">
+                  <AvisoHuespedes buscados={busqueda.huespedes} asignados={asignados} />
+                </div>
               </section>
             )}
           </Step>
