@@ -6,6 +6,7 @@ export interface HotelReserva {
     slug: string;
     ciudad: string;
     direccion: string;
+    porcentajeAnticipo: number;
     tipos: TipoHabitacion[];
 }
 

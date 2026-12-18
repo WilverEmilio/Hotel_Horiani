@@ -7,20 +7,23 @@
 
 CREATE OR REPLACE FUNCTION sp_hoteles_listar_publico()
 RETURNS TABLE (
-    id_hotel   BIGINT,
-    nombre     VARCHAR,
-    slug       VARCHAR,
-    direccion  VARCHAR,
-    ciudad     VARCHAR,
-    telefono   VARCHAR,
-    correo     CITEXT)
+id_hotel             BIGINT,
+    nombre               VARCHAR,
+    slug                 VARCHAR,
+    direccion            VARCHAR,
+    ciudad               VARCHAR,
+    telefono             VARCHAR,
+    correo               CITEXT,
+    porcentaje_anticipo  DECIMAL(5,2))
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-    SELECT h.id_hotel, h.nombre, h.slug, h.direccion, h.ciudad, h.telefono, h.correo
+    SELECT h.id_hotel, h.nombre, h.slug, h.direccion, h.ciudad, h.telefono, h.correo,
+           coalesce(hc.porcentaje_anticipo, 50.00)
       FROM hotel h
+      LEFT JOIN hotel_configuracion hc ON hc.id_hotel = h.id_hotel
      WHERE h.activo
      ORDER BY h.nombre;
 $$;

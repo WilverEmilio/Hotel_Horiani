@@ -11,6 +11,7 @@ const conTipos = await Promise.all(
     slug: h.slug,
     ciudad: h.ciudad,
     direccion: h.direccion,
+    porcentajeAnticipo: h.porcentajeAnticipo,
     tipos: await api.tiposHabitacion(h.idHotel),
   })),
 );

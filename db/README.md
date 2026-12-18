@@ -768,7 +768,7 @@ Todos los stored procedures con sesión reciben primero `p_id_usuario_actor` (en
 
 | Stored procedure | Quién lo puede usar | Qué hace | Parámetros | Devuelve |
 |---|---|---|---|---|
-| `sp_hoteles_listar_publico` | Público (sin sesión) | Hoteles activos. | — | tabla: id_hotel, nombre, slug, direccion, ciudad, telefono, correo |
+| `sp_hoteles_listar_publico` | Público (sin sesión) | Hoteles activos, con el % de anticipo de su configuración (50 si no tiene). | — | tabla: id_hotel, nombre, slug, direccion, ciudad, telefono, correo, porcentaje_anticipo |
 | `sp_hoteles_crear` | HOTELES_GESTIONAR | Crea un hotel y su configuración por defecto (check-out 11:00, anticipo 50 %, 15 min para pagar). | `p_id_usuario_actor`, `p_nombre`, `p_slug`, `p_direccion`, `p_ciudad`, `p_telefono`, `p_correo` | bigint |
 | `sp_hoteles_actualizar` | HOTELES_GESTIONAR | Edita datos del hotel o lo desactiva. | `p_id_usuario_actor`, `p_id_hotel`, `p_nombre`, `p_direccion`, `p_ciudad`, `p_telefono`, `p_correo`, `p_activo` | void |
 | `sp_hoteles_obtener_configuracion` | HOTELES_GESTIONAR o RESERVACIONES_GESTIONAR | Parámetros del hotel: check-out, anticipo, minutos para pagar y política de cancelación. | `p_id_usuario_actor`, `p_id_hotel` | tabla: id_hotel, hora_checkout, porcentaje_anticipo, minutos_bloqueo_pago, horas_limite_cancelacion, porcentaje_reembolso, no_presentacion_pierde_anticipo |

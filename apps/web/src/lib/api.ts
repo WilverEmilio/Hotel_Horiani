@@ -15,6 +15,7 @@ export interface Hotel {
     ciudad: string;
     telefono: string | null;
     correo: string | null;
+    porcentajeAnticipo: number;
 }
 
 export interface HotelDetalle extends Hotel {
