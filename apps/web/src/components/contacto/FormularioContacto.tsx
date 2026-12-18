@@ -13,7 +13,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import "../../styles/campo.css";
-import "./FormularioContacto.css";
+import "../../styles/campo.css";
+import "../../styles/boton-enviar.css";
 
 export interface HotelOpcion {
   idHotel: number;

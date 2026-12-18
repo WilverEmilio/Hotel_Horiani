@@ -58,6 +58,21 @@
   --shadow-elevada: 0 2px 4px rgb(27 24 21 / 0.06), 0 20px 48px rgb(27 24 21 / 0.12);
   --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
 
+    /* Shine Border de Magic UI: el brillo recorre el borde (la duración la pone el componente). */
+  --animate-shine: shine var(--duration) infinite linear;
+
+  @keyframes shine {
+    0% {
+      background-position: 0% 0%;
+    }
+    50% {
+      background-position: 100% 100%;
+    }
+    to {
+      background-position: 0% 0%;
+    }
+  }
+
   --spacing-nav: 4.5rem; 
 }
 

@@ -5,8 +5,9 @@ import { esFecha, fechaCorta, hoy, sumarDias } from "../../lib/fechas";
 import Stepper, { Step } from "../ui/Stepper";
 import ListaDisponibles from "./ListaDisponible";
 import PasoFechas from "./PasoFechas";
+import ResumenReserva from "./ResumenReserva";
 import type { Busqueda, Disponible, HotelReserva, Seleccion } from "./tipos";
-import AvisoHuespedes from "./AvisoHuespedes";
+
 
 interface Props {
   hoteles: HotelReserva[];
@@ -178,9 +179,14 @@ export default function FlujoReserva({ hoteles }: Props) {
                   faltantes={busqueda.huespedes - asignados}
                   alCambiar={cambiarSeleccion}
                 />
-                <div className="mt-6">
-                  <AvisoHuespedes buscados={busqueda.huespedes} asignados={asignados} />
-                </div>
+                <ResumenReserva
+                  disponibles={disponibles}
+                  seleccion={seleccion}
+                  buscados={busqueda.huespedes}
+                  asignados={asignados}
+                  porcentajeAnticipo={hotel.porcentajeAnticipo}
+                  alContinuar={() => irAPaso(3)}
+                />
               </section>
             )}
           </Step>
