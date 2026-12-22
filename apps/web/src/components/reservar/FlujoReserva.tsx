@@ -9,6 +9,7 @@ import ResumenReserva from "./ResumenReserva";
 import type { Perfil } from "../../lib/sesion";
 import PasoCuenta from "./PasoCuenta";
 import type { Busqueda, Disponible, HotelReserva, Seleccion } from "./tipos";
+import PasoConfirmar from "./PasoConfirmar";
 
 
 interface Props {
@@ -200,8 +201,8 @@ export default function FlujoReserva({ hoteles }: Props) {
               <h2 className="mb-4 text-3xl text-marino-900">Su cuenta</h2>
               <PasoCuenta alCambiar={setPerfil} />
             </div>
-            {perfil?.idCliente != null && (
-              <p className="text-texto-suave">Aquí van el cupón y el pago del anticipo (6D-2).</p>
+            {perfil?.idCliente != null && disponibles && busqueda && hotel && (
+              <PasoConfirmar hotel={hotel} busqueda={busqueda} disponibles={disponibles} seleccion={seleccion} />
             )}
           </section>
           </Step>
