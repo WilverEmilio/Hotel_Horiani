@@ -90,7 +90,22 @@
   }
 }
 
-/* ── Variante con flecha (reservaciones): la flecha avanza sin girar. ── */
+/* ── Variante con flecha (reservaciones): el texto va centrado y la flecha, fija a la izquierda,
+      avanza al centro sin girar. ── */
+.boton-enviar--flecha {
+  position: relative;
+  justify-content: center;
+}
+
+.boton-enviar--flecha .boton-enviar__ala {
+  position: absolute;
+  left: 1.2em;
+}
+
+.boton-enviar--flecha span {
+  margin-left: 0;
+}
+
 .boton-enviar--flecha:hover:not(:disabled) svg {
   transform: translateX(4.4rem) scale(1.15);
 }

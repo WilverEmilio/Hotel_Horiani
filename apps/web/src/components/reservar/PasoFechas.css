@@ -52,8 +52,10 @@
   cursor: not-allowed;
 }
 
-/* La etiqueta de huéspedes siempre va arriba, como en los <select>. */
-.campo__etiqueta--arriba {
+/* La etiqueta de huéspedes siempre va arriba, como en los <select>.
+   Con ".campo" delante gana a ".campo__etiqueta" de campo.css aunque ese archivo cargue después
+   (en "pnpm dev" el orden de los CSS sigue el orden de los imports y aquí no está garantizado). */
+.campo .campo__etiqueta--arriba {
   transform: translateY(-50%) scale(0.85);
   background-color: var(--color-superficie);
   color: var(--color-marino-700);
