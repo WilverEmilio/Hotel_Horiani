@@ -73,7 +73,9 @@ def test_pago_en_linea_con_la_pasarela_simulada(cliente, sesion):
     # El "banco" aprueba: la página simulada envía el aviso firmado y redirige a la web
     r = cliente.post(f"{API}/pasarela-simulada/pagar", data={**datos, "decision": "aprobar"}, follow_redirects=False)
     assert r.status_code == 303
-    assert "pago=aprobado" in r.headers["location"]
+    destino = urlparse(r.headers["location"])
+    assert destino.path.endswith("/mis-reservaciones/detalle")
+    assert parse_qs(destino.query) == {"id": [str(id_reservacion)], "pago": ["aprobado"]}
 
     r = cliente.get(f"{API}/reservaciones/{id_reservacion}", headers=encabezados)
     assert r.json()["datos"]["estado"] == "confirmada"

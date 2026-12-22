@@ -1,3 +1,4 @@
+from urllib.parse import urlencode
 from uuid import UUID
 
 from ....config.entorno import obtener_configuracion
@@ -43,4 +44,5 @@ async def listar(id_actor: int, q: PagosConsulta) -> dict:
 
 
 def url_resultado(id_reservacion: int, resultado: str) -> str:
-    return f"{obtener_configuracion().url_web.rstrip('/')}/mis-reservaciones/{id_reservacion}?pago={resultado}"
+    base = obtener_configuracion().url_web.rstrip("/")
+    return f"{base}/mis-reservaciones/detalle?{urlencode({'id': id_reservacion, 'pago': resultado})}"

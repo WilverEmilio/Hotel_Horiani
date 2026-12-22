@@ -8,14 +8,21 @@ type Modo = "entrar" | "registro";
 
 interface Props {
   alCambiar: (perfil: Perfil | null) => void;
+  invitacion?: string;
+  avisoPersonal?: string;
 }
+
+const INVITACION = 'Para confirmar la reservación, entre con su cuenta o cree un nueva';
+const AVISO_PERSONAL = 
+  'Las cuentas del personal no pueden reservar desde la web. Cierre sesión y entre (o cree una cuenta) como cliente;' + 
+  'para reservar a nombre de un huésped, use el panel administrativo'
 
 const PESTANAS: { modo: Modo; texto: string }[] = [
   { modo: "entrar", texto: "Ya tengo cuenta" },
   { modo: "registro", texto: "Crear cuenta" },
 ];
 
-export default function PasoCuenta({ alCambiar }: Props) {
+export default function PasoCuenta({ alCambiar, invitacion = INVITACION, avisoPersonal = AVISO_PERSONAL }: Props) {
   const [perfil, setPerfil] = useState<Perfil | null | undefined>(undefined);
   const [modo, setModo] = useState<Modo>("entrar");
 
@@ -64,8 +71,7 @@ export default function PasoCuenta({ alCambiar }: Props) {
         </button>
         {!esCliente && (
           <p className="w-full text-sm text-texto">
-            Las cuentas del personal no pueden reservar desde la web. Cierre sesión y entre (o cree una cuenta) como cliente;
-            para reservar a nombre de un huésped, use el panel administrativo.
+            {invitacion}
           </p>
         )}
       </div>

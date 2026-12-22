@@ -1,0 +1,16 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import MisReservaciones from "../../components/cuenta/MisReservaciones";
+---
+
+<BaseLayout title="Mis reservaciones" description="Consulte sus reservaciones en Hotel Horiani y pague el anticipo de las pendientes.">
+  <section class="bg-fondo pt-nav">
+    <div class="mx-auto max-w-5xl px-5 py-12 md:px-8 md:py-16">
+      <header class="mb-8">
+        <p class="text-sm font-semibold uppercase tracking-[0.2em] text-dorado-700">Su cuenta</p>
+        <h1 class="mt-2 text-4xl text-marino-900 md:text-5xl">Mis reservaciones</h1>
+      </header>
+      <MisReservaciones client:load />
+    </div>
+  </section>
+</BaseLayout>
