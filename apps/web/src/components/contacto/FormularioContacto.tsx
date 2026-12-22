@@ -10,11 +10,10 @@
  * - Motion: el formulario se cambia por el mensaje de "enviado" con una transición suave.
  * Estilos de los campos y del botón: FormularioContacto.css (adaptados de Uiverse.io).
  */
-import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import "../../styles/campo.css";
-import "../../styles/campo.css";
 import "../../styles/boton-enviar.css";
+import CampoFlotante from "../ui/CampoFlotante";
 
 export interface HotelOpcion {
   idHotel: number;
@@ -62,38 +61,6 @@ function cargarTurnstile(): Promise<void> {
     script.addEventListener("load", () => resolver());
     script.addEventListener("error", () => rechazar(new Error("No se pudo cargar Turnstile")));
   });
-}
-
-// ── Campo con etiqueta flotante ───────────────────────────────────────────────────────────────
-interface CampoProps {
-  etiqueta: string;
-  error?: string;
-  children: (props: { id: string; className: string; "aria-invalid": boolean; "aria-describedby"?: string }) => ReactNode;
-  flecha?: boolean;
-}
-
-function CampoFlotante({ etiqueta, error, children, flecha }: CampoProps) {
-  const id = useId();
-  const idError = `${id}-error`;
-  return (
-    <div className={`campo ${error ? "campo--error" : ""}`}>
-      {children({
-        id,
-        className: "campo__control",
-        "aria-invalid": Boolean(error),
-        "aria-describedby": error ? idError : undefined,
-      })}
-      <label htmlFor={id} className="campo__etiqueta">
-        {etiqueta}
-      </label>
-      {flecha && <i className="ti ti-chevron-down campo__flecha" aria-hidden="true" />}
-      {error && (
-        <p id={idError} className="campo__ayuda">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 // ── Formulario ────────────────────────────────────────────────────────────────────────────────

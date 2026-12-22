@@ -95,6 +95,7 @@
 .boton-enviar--flecha {
   position: relative;
   justify-content: center;
+  width: 14rem;
 }
 
 .boton-enviar--flecha .boton-enviar__ala {
@@ -107,7 +108,7 @@
 }
 
 .boton-enviar--flecha:hover:not(:disabled) svg {
-  transform: translateX(4.4rem) scale(1.15);
+  transform: translateX(4.9rem) scale(1.15);
 }
 
 /* Desactivado porque aún falta algo (no porque se esté enviando). */

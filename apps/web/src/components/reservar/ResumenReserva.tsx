@@ -1,9 +1,9 @@
-import "../../styles/boton-enviar.css";
 import { formatoQuetzales } from "../../lib/api";
 import Counter from "../ui/Counter";
 import { ShineBorder } from "../ui/ShineBorder";
 import AvisoHuespedes from "./AvisoHuespedes";
 import type { Disponible, Seleccion } from "./tipos";
+import BotonFlecha from "./BotonFlecha";
 
 interface Props {
   disponibles: Disponible[];
@@ -86,22 +86,7 @@ export default function ResumenReserva({
 
       <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <AvisoHuespedes buscados={buscados} asignados={asignados} />
-        <button
-          type="button"
-          className="boton-enviar boton-enviar--flecha shrink-0 self-start sm:self-auto"
-          disabled={!listo}
-          onClick={alContinuar}
-        >
-          <div className="boton-enviar__ala">
-            <svg height="24" width="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
-                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="M13 18l6-6" />
-              <path d="M13 6l6 6" />
-            </svg>
-          </div>
-          <span>Continuar</span>
-        </button>
+        <BotonFlecha texto="Continuar" disabled={!listo} onClick={alContinuar} className="shrink-0 self-start sm:self-auto" />
       </div>
     </aside>
   );

@@ -6,6 +6,8 @@ import Stepper, { Step } from "../ui/Stepper";
 import ListaDisponibles from "./ListaDisponible";
 import PasoFechas from "./PasoFechas";
 import ResumenReserva from "./ResumenReserva";
+import type { Perfil } from "../../lib/sesion";
+import PasoCuenta from "./PasoCuenta";
 import type { Busqueda, Disponible, HotelReserva, Seleccion } from "./tipos";
 
 
@@ -57,6 +59,7 @@ export default function FlujoReserva({ hoteles }: Props) {
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState<Seleccion>({});
+  const [perfil, setPerfil] = useState<Perfil | null>(null);
   const inicio = useRef<HTMLDivElement>(null);
 
   // Cambia de paso y, si el inicio del flujo quedó arriba de la pantalla, sube hasta él.
@@ -192,7 +195,15 @@ export default function FlujoReserva({ hoteles }: Props) {
           </Step>
 
           <Step title="Confirmar">
-            <p className="p-4 text-texto-suave">Se completa en el paso 6D.</p>
+          <section className="grid gap-8 p-2 md:p-4">
+            <div>
+              <h2 className="mb-4 text-3xl text-marino-900">Su cuenta</h2>
+              <PasoCuenta alCambiar={setPerfil} />
+            </div>
+            {perfil?.idCliente != null && (
+              <p className="text-texto-suave">Aquí van el cupón y el pago del anticipo (6D-2).</p>
+            )}
+          </section>
           </Step>
         </Stepper>
       </div>
