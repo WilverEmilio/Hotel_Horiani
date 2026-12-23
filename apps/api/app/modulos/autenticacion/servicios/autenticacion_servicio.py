@@ -43,10 +43,12 @@ async def _abrir_sesion(id_usuario: int, rol: str, ip: str | None, agente: str |
 
 async def registrar_cliente(datos: RegistroClienteEsquema, ip: str | None, agente: str | None) -> SesionEmitida:
     hash_ = await hashear_contrasena(datos.contrasena)
+    conf = obtener_configuracion()
     try:
         fila = await repositorio.registrar_cliente(datos.correo, hash_, datos.nombres, datos.apellidos,
                                                    datos.telefono, datos.tipo_documento, datos.numero_documento,
-                                                   datos.pais)
+                                                   datos.pais, conf.version_terminos, conf.version_privacidad,
+                                                   datos.acepta_marketing)
     except ErrorAplicacion as e:
         if e.codigo == "documento_registrado":
             raise ErrorAplicacion("No fue posible crear la cuenta con esos datos. Si ya se hospedó con nosotros, "
@@ -103,12 +105,16 @@ async def cerrar_todas_sesiones(id_usuario: int) -> None:
     await repositorio.cerrar_todas_sesiones(id_usuario)
 
 
-async def cambiar_contrasena(id_usuario: int, datos: CambioContrasenaEsquema) -> None:
+async def exigir_contrasena_actual(id_usuario: int, contrasena: str) -> None:
     await verificar_limite(f"contrasena:{id_usuario}", 5, 900)
     perfil = await obtener_perfil(id_usuario)
     cred = await repositorio.obtener_credenciales(perfil["correo"])
-    if not await verificar_contrasena(cred["contrasena_hash"] if cred else None, datos.contrasena_actual):
+    if not await verificar_contrasena(cred["contrasena_hash"] if cred else None, contrasena):
         raise ErrorAplicacion("La contraseña actual no es correcta", "contrasena_actual_incorrecta", 422)
+
+
+async def cambiar_contrasena(id_usuario: int, datos: CambioContrasenaEsquema) -> None:
+    await exigir_contrasena_actual(id_usuario, datos.contrasena_actual)
     if datos.contrasena_actual == datos.contrasena_nueva:
         raise ErrorAplicacion("La nueva contraseña debe ser distinta de la actual", "contrasena_igual", 422)
     await repositorio.cambiar_contrasena(id_usuario, await hashear_contrasena(datos.contrasena_nueva))

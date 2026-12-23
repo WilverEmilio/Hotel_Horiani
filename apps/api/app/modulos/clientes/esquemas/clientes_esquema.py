@@ -1,6 +1,7 @@
 from typing import Literal
 
 from pydantic import Field
+from uuid import UUID
 
 from ....shared.esquemas.comunes import (
     ConsultaPaginada,
@@ -40,6 +41,20 @@ class MiPerfilEsquema(EsquemaBase):
     apellidos: Nombre
     telefono: Telefono
     pais: Pais = "Guatemala"
+    tipo_documento: TipoDocumento | None = None
+    numero_documento: Documento | None = None
+
+
+class MarketingEsquema(EsquemaBase):
+    acepta: bool
+
+
+class BajaMarketingEsquema(EsquemaBase):
+    token: UUID
+
+
+class EliminarCuentaEsquema(EsquemaBase):
+    contrasena: str = Field(min_length=1, max_length=128, description="Contraseña actual, para confirmar")
 
 
 class CuentaEsquema(EsquemaBase):

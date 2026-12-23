@@ -34,6 +34,9 @@ def _poner_cookie(resp: JSONResponse, token: str) -> None:
                     secure=conf.cookie_segura, samesite=conf.cookie_samesite, domain=conf.cookie_dominio,
                     path=RUTA_COOKIE)
     
+def borrar_cookie_sesion(resp: JSONResponse) -> None:
+    _borrar_cookie(resp)
+    
 def _borrar_cookie(resp: JSONResponse) -> None:
     conf = obtener_configuracion()
     resp.delete_cookie(conf.cookie_nombre, domain=conf.cookie_dominio, path=RUTA_COOKIE,

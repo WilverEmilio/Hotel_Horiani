@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ....shared.esquemas.comunes import Contrasena, Correo, EsquemaBase, Texto
 
@@ -11,9 +11,18 @@ class RegistroClienteEsquema(EsquemaBase):
     nombres: Texto = Field(max_length=100)
     apellidos: Texto = Field(max_length=100)
     telefono: Texto = Field(max_length=20)
-    tipo_documento: Literal["dpi", "pasaporte"]
-    numero_documento: Texto = Field(max_length=30)
+    tipo_documento: Literal["dpi", "pasaporte"] | None = None
+    numero_documento: Texto | None = Field(None, max_length=30)
     pais: str = Field("Guatemala", max_length=60)
+    acepta_terminos: bool = Field(False, validate_default=True)
+    acepta_marketing: bool = False
+
+    @field_validator("acepta_terminos")
+    @classmethod
+    def _terminos_aceptados(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Debe aceptar los términos y la política de privacidad")
+        return v
 
 
 class InicioSesionEsquema(EsquemaBase):

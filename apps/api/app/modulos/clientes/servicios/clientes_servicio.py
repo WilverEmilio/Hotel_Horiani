@@ -8,6 +8,8 @@ from ..esquemas.clientes_esquema import (
     RegistrarClienteEsquema,
 )
 from ..repositorios import clientes_repositorio as repositorio
+from uuid import UUID
+from ...autenticacion.servicios.autenticacion_servicio import exigir_contrasena_actual
 
 
 async def registrar_en_recepcion(id_actor: int, d: RegistrarClienteEsquema) -> dict:
@@ -26,7 +28,25 @@ async def actualizar(id_actor: int, id_cliente: int, d: ActualizarClienteEsquema
 
 
 async def actualizar_mi_perfil(id_actor: int, d: MiPerfilEsquema) -> None:
-    await repositorio.actualizar_mi_perfil(id_actor, d.nombres, d.apellidos, d.telefono, d.pais)
+    await repositorio.actualizar_mi_perfil(id_actor, d.nombres, d.apellidos, d.telefono, d.pais,
+                                           d.tipo_documento, d.numero_documento)
+
+
+async def mis_datos(id_actor: int) -> dict:
+    return await repositorio.mis_datos(id_actor)
+
+
+async def cambiar_marketing(id_actor: int, acepta: bool) -> dict:
+    return {"acepta": await repositorio.cambiar_marketing(id_actor, acepta)}
+
+
+async def baja_marketing(token: UUID) -> None:
+    await repositorio.baja_marketing(token)
+
+
+async def eliminar_mi_cuenta(id_actor: int, contrasena: str) -> None:
+    await exigir_contrasena_actual(id_actor, contrasena)
+    await repositorio.eliminar_mi_cuenta(id_actor)
 
 
 async def cambiar_activo(id_actor: int, id_cliente: int, activo: bool) -> dict:

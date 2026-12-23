@@ -5,9 +5,11 @@ from ....shared.base_de_datos import ejecutar_procedimiento as ejecutar
 
 
 async def registrar_cliente(correo: str, contrasena_hash: str, nombres: str, apellidos: str, telefono: str,
-                            tipo_documento: str, numero_documento: str, pais: str) -> dict:
+                            tipo_documento: str | None, numero_documento: str | None, pais: str,
+                            version_terminos: str, version_privacidad: str, acepta_marketing: bool) -> dict:
     return await ejecutar.fila("sp_seguridad_registrar_cliente", correo, contrasena_hash, nombres, apellidos,
-                               telefono, tipo_documento, numero_documento, pais)
+                               telefono, tipo_documento, numero_documento, pais,
+                               version_terminos, version_privacidad, acepta_marketing)
 
 
 async def obtener_credenciales(correo: str) -> dict | None:

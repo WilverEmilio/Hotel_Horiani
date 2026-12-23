@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal
 
 from psycopg.conninfo import make_conninfo
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, model_validator, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _ESTE_ARCHIVO = Path(__file__).resolve()
@@ -48,6 +48,8 @@ class Configuracion(BaseSettings):
     
     url_web: str = 'http://localhost:4321'
     turnstile_secreto: SecretStr = SecretStr('') 
+    version_terminos: str = Field('2026-12', pattern=r'^[0-9A-Za-z.\-]{1,20}$')
+    version_privacidad: str = Field('2026-12', pattern=r'^[0-9A-Za-z.\-]{1,20}$')
     enlace_contrasena_horas: int = 24
     tareas_activas: bool = True
     

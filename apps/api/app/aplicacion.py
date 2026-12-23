@@ -38,6 +38,11 @@ from .shared.middleware.contexto import contexto_peticion
 from .shared.middleware.limite_cuerpo import LimiteCuerpo
 from .shared.middleware.manejo_errores import registrar_manejo_errores
 
+from .modulos.clientes.rutas.clientes_rutas import (
+    rutas_clientes,
+    rutas_marketing_publico
+)
+
 RUTAS = [
     rutas_hoteles_publico,
     rutas_autenticacion,
@@ -60,7 +65,8 @@ RUTAS = [
     rutas_contenido_publico,
     rutas_reportes,
     rutas_contacto_publico,
-    rutas_contacto
+    rutas_contacto,
+    rutas_marketing_publico,
 ]
 
 
