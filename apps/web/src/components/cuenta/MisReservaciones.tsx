@@ -3,7 +3,7 @@ import { BlurFade } from "../ui/BlurFade";
 import { formatoQuetzales } from "../../lib/api";
 import { fechaCorta } from "../../lib/fechas";
 import { horaGuatemala, puedePagar, type Pagina, type ReservacionResumen } from "../../lib/reservaciones";
-import { ErrorSesion, cerrarSesion, pedir, recuperarSesion, type Perfil } from "../../lib/sesion";
+import { ErrorSesion, cerrarSesion, pedir, recuperarSesion, type Perfil, alCambiarSesion} from "../../lib/sesion";
 import PasoCuenta from "../reservar/PasoCuenta";
 import EstadoReservacion from "./EstadoReservacion";
 
@@ -19,6 +19,8 @@ export default function MisReservaciones() {
 
   useEffect(() => {
     recuperarSesion().then(setPerfil);
+
+    return alCambiarSesion(setPerfil);
   }, []);
 
   const cargar = async (numero: number) => {

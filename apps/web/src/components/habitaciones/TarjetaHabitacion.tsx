@@ -4,10 +4,11 @@ import { formatoQuetzales, type TipoHabitacion } from "../../lib/api";
 
 interface Props {
   tipo: TipoHabitacion;
+  slugHotel: string;
 }
 
 
-export default function TarjetaHabitacion({ tipo }: Props) {
+export default function TarjetaHabitacion({ tipo, slugHotel}: Props) {
   const foto = tipo.imagenes[0];
   const personas = tipo.capacidadMaxima === 1 ? "persona" : "personas";
   const [detalle, setDetalle] = useState(false);
@@ -65,14 +66,14 @@ export default function TarjetaHabitacion({ tipo }: Props) {
             Ver detalle
           </button>
           <a
-            href="/reservar"
+            href={`/reservar?hotel=${slugHotel}`}
             className="rounded-boton bg-primario py-3 text-center font-medium text-white transition duration-300 ease-suave hover:bg-primario-hover"
           >
             Reservar
           </a>
         </div>
       </div>
-      <DetalleHabitacion tipo={tipo} abierto={detalle} alCerrar={() => setDetalle(false)} />
+      <DetalleHabitacion tipo={tipo} slugHotel={slugHotel} abierto={detalle} alCerrar={() => setDetalle(false)} />
     </article>
   );
 }

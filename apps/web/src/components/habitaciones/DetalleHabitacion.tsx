@@ -6,9 +6,10 @@ interface Props {
   tipo: TipoHabitacion;
   abierto: boolean;
   alCerrar: () => void;
+  slugHotel: string;
 }
 
-export default function DetalleHabitacion({ tipo, abierto, alCerrar }: Props) {
+export default function DetalleHabitacion({ tipo, slugHotel, abierto, alCerrar }: Props) {
   const ventana = useRef<HTMLDialogElement>(null);
   const [foto, setFoto] = useState(0);
   const fotos = tipo.imagenes;
@@ -176,7 +177,7 @@ export default function DetalleHabitacion({ tipo, abierto, alCerrar }: Props) {
             )}
 
             <a
-              href="/reservar"
+              href={`/reservar?hotel=${slugHotel}`}
               className="rounded-boton bg-acento py-3.5 text-center font-semibold text-marino-950 transition duration-300 ease-suave
                          hover:bg-acento-hover"
             >

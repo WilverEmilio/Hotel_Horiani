@@ -4,7 +4,7 @@ import { formatoQuetzales } from "../../lib/api";
 import { fechaCorta } from "../../lib/fechas";
 import { nuevaLlave } from "../../lib/llave";
 import { horaGuatemala, puedePagar, type EstadoReservacion as Estado } from "../../lib/reservaciones";
-import { ErrorSesion, pedir, recuperarSesion, type Perfil } from "../../lib/sesion";
+import { ErrorSesion, pedir, recuperarSesion, type Perfil, alCambiarSesion} from "../../lib/sesion";
 import { Confetti } from "../ui/Confetti";
 import BotonFlecha from "../reservar/BotonFlecha";
 import PasoCuenta from "../reservar/PasoCuenta";
@@ -83,6 +83,8 @@ export default function DetalleReservacion({ hoteles }: { hoteles: HotelContacto
   useEffect(() => {
     direccion.current = leerDireccion();
     recuperarSesion().then(setPerfil);
+
+    return alCambiarSesion(setPerfil);
   }, []);
 
   const esCliente = perfil?.idCliente != null;

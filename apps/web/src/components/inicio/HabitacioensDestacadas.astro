@@ -73,7 +73,7 @@ const {tipos, nombreHotel, slugHotel} = Astro.props;
               </ul>
 
               <a
-                href="/reservar"
+                href={`/reservar?hotel=${slugHotel}`}
                 class="rounded-boton bg-primario py-3 text-center font-medium text-white transition duration-300 ease-suave hover:bg-primario-hover"
               >
                 Reservar
