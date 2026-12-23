@@ -1,0 +1,21 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import DetalleReservacion from "../../components/cuenta/DetalleReservacion";
+import { api } from "../../lib/api";
+
+const hoteles = (await api.hoteles()).map((h) => ({
+    idHotel: h.idHotel,
+    nombre: h.nombre,
+    telefono: h.telefono,
+    correo: h.correo
+}));
+
+---
+
+<BaseLayout title="Detalle de la reservación" description="Detalle de su reservación en Hotel Horiani.">
+  <section class="bg-fondo pt-nav">
+    <div class="mx-auto max-w-4xl px-5 py-12 md:px-8 md:py-16">
+      <DetalleReservacion client:load hoteles={hoteles} />
+    </div>
+  </section>
+</BaseLayout>
